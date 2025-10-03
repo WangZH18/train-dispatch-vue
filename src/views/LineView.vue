@@ -57,19 +57,23 @@
 
           <!-- 信号灯悬浮控制面板 -->
           <g v-if="signalControl.show">
-            <rect :x="signalControl.x - 60" :y="signalControl.y - 70" width="120" height="60" rx="6" 
+            <rect :x="signalControl.x - 60" :y="signalControl.y - 70" width="120" height="80" rx="6" 
                   fill="rgba(0,0,0,0.8)" stroke="#409EFF" stroke-width="1.5" />
-            <text :x="signalControl.x" :y="signalControl.y - 50" text-anchor="middle" font-size="14" fill="#fff">
+            <text :x="signalControl.x" :y="signalControl.y - 55" text-anchor="middle" font-size="14" fill="#fff">
               {{ signalControl.signal?.id }}
             </text>
-            <text :x="signalControl.x" :y="signalControl.y - 35" text-anchor="middle" font-size="12" fill="#ccc">
+            <text :x="signalControl.x" :y="signalControl.y - 40" text-anchor="middle" font-size="12" fill="#ccc">
               点击切换颜色
             </text>
-            <circle :cx="signalControl.x - 30" :cy="signalControl.y - 20" r="8" fill="#2ecc71" stroke="#fff" stroke-width="1.5" 
+            <!-- 检查前方是否有占用闭塞 -->
+              <text v-if="getNextBlockOccupied(signalControl.signal)" :x="signalControl.x" :y="signalControl.y - 25" text-anchor="middle" font-size="10" fill="#ff6b6b">
+                前方路段占用
+              </text>
+            <circle :cx="signalControl.x - 30" :cy="signalControl.y - 10" r="8" fill="#2ecc71" stroke="#fff" stroke-width="1.5" 
                     style="cursor:pointer" pointer-events="all" @click.stop="toggleSignalAspect(signalControl.signal?.id, 'G')" />
-            <circle :cx="signalControl.x" :cy="signalControl.y - 20" r="8" fill="#f1c40f" stroke="#fff" stroke-width="1.5" 
+            <circle :cx="signalControl.x" :cy="signalControl.y - 10" r="8" fill="#f1c40f" stroke="#fff" stroke-width="1.5" 
                     style="cursor:pointer" pointer-events="all" @click.stop="toggleSignalAspect(signalControl.signal?.id, 'Y')" />
-            <circle :cx="signalControl.x + 30" :cy="signalControl.y - 20" r="8" fill="#e74c3c" stroke="#fff" stroke-width="1.5" 
+            <circle :cx="signalControl.x + 30" :cy="signalControl.y - 10" r="8" fill="#e74c3c" stroke="#fff" stroke-width="1.5" 
                     style="cursor:pointer" pointer-events="all" @click.stop="toggleSignalAspect(signalControl.signal?.id, 'R')" />
             <!-- 添加关闭按钮 -->
             <circle :cx="signalControl.x + 55" :cy="signalControl.y - 65" r="6" fill="#666" stroke="#fff" stroke-width="1" 
@@ -263,6 +267,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import type { CSSProperties } from 'vue'
+import { ElMessage } from 'element-plus'
 import { useSimStore } from '../stores/sim'
 
 const sim = useSimStore()
@@ -302,7 +307,7 @@ const wrapStyle = computed<CSSProperties>(() => ({
 function flashEdge(){ edgeHit.value = true; window.setTimeout(()=> edgeHit.value = false, 180) }
 
 // 视图参数（原有）
-const baseW = 1500, baseH = 200
+const baseW = 1600, baseH = 200
 const scale = ref(1)
 const origin = ref({ x: 0, y: 0 })
 const isPanning = ref(false)
@@ -402,14 +407,44 @@ function step(ts: number) {
   
     t.x = nx
     t.pos = t.x
-    if (t.x > baseW) t.x = 0
-    if (t.x < 0) t.x = 0
+    // 移除边界重置逻辑，允许列车在更大范围内运行
+    // if (t.x > baseW) t.x = 0
+    // if (t.x < 0) t.x = 0
   })
 
   // 闭塞/信号联动
-  sim.blocks.forEach(b => { b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w) })
+  sim.blocks.forEach(b => { 
+    // 检查是否有列车在此闭塞区间内
+    b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w) 
+  })
   sim.signals.forEach(s => {
-    // 跳过手动设置的信号灯
+    // 检查信号灯控制的特定路段是否被占用
+    let controlledBlock = null
+    
+    // 根据信号灯ID找到对应控制的路段
+    if (s.id === 'S_A1') {
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A1_SW_AD')
+    } else if (s.id === 'S_SW_AD') {
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_A2')
+    } else if (s.id === 'S_A2') {
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A2_B1')
+    } else if (s.id === 'S_B1') {
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B1_B2')
+    } else if (s.id === 'S_B2') {
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
+    } else if (s.id === 'S_C1') {
+      // S_C1后面没有定义的路段，不控制任何路段
+      controlledBlock = null
+    }
+    
+    // 只在控制路段被占用且信号灯不是红灯时，才将其他颜色改为红灯
+    if (controlledBlock && controlledBlock.occupied && s.aspect !== 'R') {
+      s.aspect = 'R'
+      s.manual = false // 重置为自动模式
+      return
+    }
+    
+    // 如果控制路段未被占用且信号灯是手动设置的，保持手动状态
     if (s.manual) return
     
     // 道岔保护信号优先：形如 S_SW_<SWID> 对应 SW_<SWID>
@@ -417,15 +452,17 @@ function step(ts: number) {
       const swId = s.id.slice(2) // 去掉前缀 'S_'
       const sw = sim.switches.find(x => x.id === swId)
       if (sw) {
-        s.aspect = sw.position === 'normal' ? 'G' : 'R'
+        // 只有在控制路段被占用时才设为红灯，否则保持当前状态
+        if (controlledBlock && controlledBlock.occupied) {
+          s.aspect = 'R'
+          s.manual = false
+        }
         return
       }
     }
-    const blocksSorted = [...sim.blocks].sort((a,b)=>a.x-b.x)
-    const idx = blocksSorted.findIndex(b => s.x <= b.x + b.w)
-    const b1 = idx >= 0 ? blocksSorted[idx] : null
-    const b2 = idx >= 0 ? blocksSorted[idx+1] : null
-    s.aspect = b1?.occupied ? 'R' : (b2?.occupied ? 'Y' : 'G')
+    
+    // 对于非手动、非道岔信号灯，如果控制路段空闲则不做任何改变
+    // 只有手动操作才能改变信号灯状态
   })
 
   // 平移惯性
@@ -713,8 +750,31 @@ function hideSignalControl() {
   signalControl.signal = null
 }
 
+function getNextBlockOccupied(signal: any) {
+  if (!signal) return false
+  
+  // 根据信号灯ID找到对应控制的路段
+  let controlledBlock = null
+  if (signal.id === 'S_A1') {
+    controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A1_SW_AD')
+  } else if (signal.id === 'S_SW_AD') {
+    controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_A2')
+  } else if (signal.id === 'S_A2') {
+    controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A2_B1')
+  } else if (signal.id === 'S_B1') {
+    controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B1_B2')
+  } else if (signal.id === 'S_B2') {
+    controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
+  } else if (signal.id === 'S_C1') {
+    controlledBlock = null
+  }
+  
+  return controlledBlock && controlledBlock.occupied
+}
+
 function toggleSignalAspect(signalId: string | undefined, aspect: 'R' | 'Y' | 'G') {
   if (!signalId) return
+  
   const signal = sim.signals.find(s => s.id === signalId)
   if (signal) {
     signal.aspect = aspect

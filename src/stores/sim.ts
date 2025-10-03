@@ -25,25 +25,27 @@ export const useSimStore = defineStore('sim', {
       { name: 'C站', x: 1400 },
     ] as Station[],
     blocks: [
-      { id: 'BLK1', x: 100, w: 500, occupied: true },
-      { id: 'BLK2', x: 600, w: 300, occupied: false },
-      { id: 'BLK3', x: 900, w: 400, occupied: true },
-      { id: 'BLK4', x: 1300, w: 150, occupied: false },
+      // 拆分闭塞区间，确保每两个信号灯之间是一段道路
+      { id: 'BLK_S_A1_SW_AD', x: 140, w: 258, occupied: false }, // S_A1(140) 到 S_SW_AD(398)
+      { id: 'BLK_SW_AD_A2', x: 398, w: 162, occupied: false },   // S_SW_AD(398) 到 S_A2(560)
+      { id: 'BLK_S_A2_B1', x: 560, w: 220, occupied: true },    // S_A2(560) 到 S_B1(780)
+      { id: 'BLK_S_B1_B2', x: 780, w: 340, occupied: false },   // S_B1(780) 到 S_B2(1120)
+      { id: 'BLK_S_B2_C1', x: 1120, w: 320, occupied: false },  // S_B2(1120) 到 S_C1(1440)
     ] as Block[],
     trains: [
       { id: 'G101', x: 280, pos: 280, speed: 180, schedule: [0, 40, 80], track: 'M' },
       { id: 'G102', x: 640, pos: 640, speed: 160, schedule: [10, 55, 95], track: 'M' },
-      { id: 'G201', x: 1020, pos: 1020, speed: 200, schedule: [15, 60, 120], track: 'M' },
+      { id: 'G201', x: 1300, pos: 1300, speed: 200, schedule: [15, 60, 120], track: 'M' }, // 向左移动到BLK_S_B2_C1路段内
     ] as Train[],
     history: [] as Cmd[],
     // 新增：信号机、道岔、道口、临时限速段与选中集合
     signals: [
-      { id: 'S_A1', x: 140, y: 90, aspect: 'G' },
-      { id: 'S_A2', x: 560, y: 110, aspect: 'G' },
-      { id: 'S_B1', x: 780, y: 90, aspect: 'R' }, // 设为红灯，让G102停车
+      { id: 'S_A1', x: 140, y: 90, aspect: 'R' },
+      { id: 'S_A2', x: 560, y: 110, aspect: 'R' },
+      { id: 'S_B1', x: 780, y: 90, aspect: 'R' },
       { id: 'S_B2', x: 1120, y: 110, aspect: 'R' },
-      { id: 'S_C1', x: 1440, y: 90, aspect: 'G' },
-      { id: 'S_SW_AD', x: 398, y: 90, aspect: 'G' }, // 设为绿灯，让G101正常通过
+      { id: 'S_C1', x: 1440, y: 90, aspect: 'R' },
+      { id: 'S_SW_AD', x: 398, y: 90, aspect: 'R' },
     ] as Signal[],
     switches: [
       { id: 'SW_AB', x: 720, y: 100, position: 'normal' },
@@ -177,10 +179,15 @@ export const useSimStore = defineStore('sim', {
               train.speed = Math.min(train.speed, targetSpeed)
             }
           } else if (nextSignal.aspect === 'Y') {
-            // 黄灯：减速通过
+            // 黄灯：减速通过，允许驶入下一道路
             const targetSpeed = 80 // 黄灯限速80km/h
             if (train.speed > targetSpeed) {
               train.speed = Math.max(targetSpeed, train.speed - 20)
+            }
+            // 黄灯时允许通过信号灯，但保持减速状态
+            if (distanceToSignal < 5 && train.speed > 0) {
+              // 通过信号灯后继续以限速行驶
+              train.speed = Math.min(train.speed, targetSpeed)
             }
           } else {
             // 绿灯：正常行驶，恢复到默认速度
@@ -194,8 +201,9 @@ export const useSimStore = defineStore('sim', {
         // 特殊处理G102和G101
         if (train.id === 'G102') {
           const signalB1 = this.signals.find(s => s.id === 'S_B1');
-          if (signalB1 && signalB1.aspect === 'R' && (signalB1.x - train.x) < 10) {
-            train.x = signalB1.x - 5; // 确保G102停在S_B1红灯前
+          if (signalB1 && signalB1.aspect === 'R' && (signalB1.x - train.x) < 10 && train.x < signalB1.x) {
+            // 只有当列车在信号灯前方时才停车，避免传送
+            train.x = Math.min(train.x, signalB1.x - 5); // 确保G102停在S_B1红灯前
             train.speed = 0;
           }
         } else if (train.id === 'G101') {
