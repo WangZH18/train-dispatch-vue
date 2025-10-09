@@ -6,6 +6,16 @@
              @wheel.prevent="onWheel" @mousedown.prevent="onDown" @click="onSvgClick" @contextmenu.prevent="onCtxMenu">
           <!-- 轨道基线 -->
           <line x1="0" y1="100" x2="1500" y2="100" stroke="#666" stroke-width="4" />
+          <!-- 支线轨道 - "\__/"形状连接到主线中部，S_BRANCH_END分割主线闭塞区间 -->
+          <line x1="399" y1="100" x2="500" y2="140" stroke="#666" stroke-width="4" />
+          <!-- 支线水平段：在底部保持水平 -->
+          <line x1="500" y1="140" x2="850" y2="140" stroke="#666" stroke-width="4" />
+          <!-- 支线上升段：从水平段上升到主线中部 -->
+          <line x1="850" y1="140" x2="950" y2="100" stroke="#666" stroke-width="4" />
+          <!-- SW_AB上方支线轨道 -->
+          <line x1="781" y1="100" x2="900" y2="60" stroke="#666" stroke-width="4" />
+          <line x1="900" y1="60" x2="1170" y2="60" stroke="#666" stroke-width="4" />
+          <line x1="1170" y1="60" x2="1440" y2="100" stroke="#666" stroke-width="4" />
           
           <!-- 站场矩形与股道示意 -->
           <g v-if="layers.stations" v-for="s in sim.stations" :key="s.name">
@@ -19,7 +29,69 @@
 
           <!-- 闭塞分区（占用/空闲） -->
           <g v-if="layers.blocks">
-            <rect v-for="b in sim.blocks" :key="b.id" :x="b.x" y="96" :width="b.w" height="8"
+            <!-- 主线闭塞区间 -->
+            <rect v-for="b in sim.blocks.filter(b => !b.id.includes('BLK_SW_AD_D1') && !b.id.includes('BLK_SW_AD_A2') && !b.id.includes('BLK_D1_FLAT') && !b.id.includes('BLK_FLAT_B1') && !b.id.includes('BLK_SW_AB_UP1') && !b.id.includes('BLK_UP1_UP2') && !b.id.includes('BLK_UP2_C1'))" :key="b.id" :x="b.x" y="96" :width="b.w" height="8"
+                  :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                  :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
+                  :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
+                  @click.stop="select('block', b.id)"
+                  @mousemove="hover(`闭塞 ${b.id}：${b.occupied?'占用':'空闲'}`,$event)" @mouseleave="hover(null)" />
+            <!-- 支线下降段闭塞区间 -->
+            <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_SW_AD_D1'))" :key="b.id">
+              <polygon :points="`${b.x},100 ${b.x+b.w},140 ${b.x+b.w},148 ${b.x},108`"
+                      :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                      :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
+                      :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
+                      @click.stop="select('block', b.id)"
+                      @mousemove="hover(`闭塞 ${b.id}：${b.occupied?'占用':'空闲'}`,$event)" @mouseleave="hover(null)" />
+            </g>
+            <!-- 支线水平段闭塞区间 -->
+            <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_D1_FLAT'))" :key="b.id">
+              <rect :x="b.x" y="136" :width="b.w" height="8"
+                    :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                    :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
+                    :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
+                    @click.stop="select('block', b.id)"
+                    @mousemove="hover(`闭塞 ${b.id}：${b.occupied?'占用':'空闲'}`,$event)" @mouseleave="hover(null)" />
+            </g>
+            <!-- 支线上升段闭塞区间 -->
+            <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_FLAT_B1'))" :key="b.id">
+              <polygon :points="`${b.x},140 ${b.x+b.w},100 ${b.x+b.w},108 ${b.x},148`"
+                      :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                      :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
+                      :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
+                      @click.stop="select('block', b.id)"
+                      @mousemove="hover(`闭塞 ${b.id}：${b.occupied?'占用':'空闲'}`,$event)" @mouseleave="hover(null)" />
+            </g>
+            <!-- SW_AB上方支线上升段闭塞区间 -->
+            <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_SW_AB_UP1'))" :key="b.id">
+              <polygon :points="`${b.x},100 ${b.x+b.w},60 ${b.x+b.w},52 ${b.x},92`"
+                      :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                      :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
+                      :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
+                      @click.stop="select('block', b.id)"
+                      @mousemove="hover(`闭塞 ${b.id}：${b.occupied?'占用':'空闲'}`,$event)" @mouseleave="hover(null)" />
+            </g>
+            <!-- SW_AB上方支线水平段闭塞区间 -->
+            <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_UP1_UP2'))" :key="b.id">
+              <rect :x="b.x" y="56" :width="b.w" height="8"
+                    :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                    :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
+                    :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
+                    @click.stop="select('block', b.id)"
+                    @mousemove="hover(`闭塞 ${b.id}：${b.occupied?'占用':'空闲'}`,$event)" @mouseleave="hover(null)" />
+            </g>
+            <!-- SW_AB上方支线下降段闭塞区间 -->
+            <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_UP2_C1'))" :key="b.id">
+              <polygon :points="`${b.x},60 ${b.x+b.w},100 ${b.x+b.w},108 ${b.x},68`"
+                      :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                      :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
+                      :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
+                      @click.stop="select('block', b.id)"
+                      @mousemove="hover(`闭塞 ${b.id}：${b.occupied?'占用':'空闲'}`,$event)" @mouseleave="hover(null)" />
+            </g>
+            <!-- 道岔直线闭塞区间 -->
+            <rect v-for="b in sim.blocks.filter(b => b.id.includes('BLK_SW_AD_A2'))" :key="b.id" :x="b.x" y="96" :width="b.w" height="8"
                   :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
                   :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                   :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
@@ -57,24 +129,42 @@
 
           <!-- 信号灯悬浮控制面板 -->
           <g v-if="signalControl.show">
-            <rect :x="signalControl.x - 60" :y="signalControl.y - 70" width="120" height="80" rx="6" 
+            <rect :x="signalControl.x - 75" :y="signalControl.y - 95" width="150" height="105" rx="6" 
                   fill="rgba(0,0,0,0.8)" stroke="#409EFF" stroke-width="1.5" />
-            <text :x="signalControl.x" :y="signalControl.y - 55" text-anchor="middle" font-size="14" fill="#fff">
+            <text :x="signalControl.x" :y="signalControl.y - 75" text-anchor="middle" font-size="14" fill="#fff">
               {{ signalControl.signal?.id }}
             </text>
-            <text :x="signalControl.x" :y="signalControl.y - 40" text-anchor="middle" font-size="12" fill="#ccc">
+            <text :x="signalControl.x" :y="signalControl.y - 55" text-anchor="middle" font-size="12" fill="#ccc">
               点击切换颜色
             </text>
-            <!-- 检查前方是否有占用闭塞 -->
-              <text v-if="getNextBlockOccupied(signalControl.signal)" :x="signalControl.x" :y="signalControl.y - 25" text-anchor="middle" font-size="10" fill="#ff6b6b">
+            <!-- 显示锁定状态文本，分两行显示 -->
+              <text v-if="signalControl.signal?.locked" :x="signalControl.x" :y="signalControl.y - 35" text-anchor="middle" font-size="12" fill="#ff6b6b">
                 前方路段占用
               </text>
-            <circle :cx="signalControl.x - 30" :cy="signalControl.y - 10" r="8" fill="#2ecc71" stroke="#fff" stroke-width="1.5" 
-                    style="cursor:pointer" pointer-events="all" @click.stop="toggleSignalAspect(signalControl.signal?.id, 'G')" />
-            <circle :cx="signalControl.x" :cy="signalControl.y - 10" r="8" fill="#f1c40f" stroke="#fff" stroke-width="1.5" 
-                    style="cursor:pointer" pointer-events="all" @click.stop="toggleSignalAspect(signalControl.signal?.id, 'Y')" />
-            <circle :cx="signalControl.x + 30" :cy="signalControl.y - 10" r="8" fill="#e74c3c" stroke="#fff" stroke-width="1.5" 
-                    style="cursor:pointer" pointer-events="all" @click.stop="toggleSignalAspect(signalControl.signal?.id, 'R')" />
+              <text v-if="signalControl.signal?.locked" :x="signalControl.x" :y="signalControl.y - 20" text-anchor="middle" font-size="12" fill="#ff6b6b">
+                信号灯已锁定
+              </text>
+            <circle :cx="signalControl.x - 30" :cy="signalControl.y" r="8" 
+                    :fill="signalControl.signal?.locked ? '#999' : '#2ecc71'" 
+                    :stroke="signalControl.signal?.locked ? '#666' : '#fff'" 
+                    stroke-width="1.5" 
+                    :style="signalControl.signal?.locked ? 'cursor:not-allowed' : 'cursor:pointer'" 
+                    pointer-events="all" 
+                    @click.stop="!signalControl.signal?.locked && toggleSignalAspect(signalControl.signal?.id, 'G')" />
+            <circle :cx="signalControl.x" :cy="signalControl.y" r="8" 
+                    :fill="signalControl.signal?.locked ? '#999' : '#f1c40f'" 
+                    :stroke="signalControl.signal?.locked ? '#666' : '#fff'" 
+                    stroke-width="1.5" 
+                    :style="signalControl.signal?.locked ? 'cursor:not-allowed' : 'cursor:pointer'" 
+                    pointer-events="all" 
+                    @click.stop="!signalControl.signal?.locked && toggleSignalAspect(signalControl.signal?.id, 'Y')" />
+            <circle :cx="signalControl.x + 30" :cy="signalControl.y" r="8" 
+                    :fill="signalControl.signal?.locked ? '#999' : '#e74c3c'" 
+                    :stroke="signalControl.signal?.locked ? '#666' : '#fff'" 
+                    stroke-width="1.5" 
+                    :style="signalControl.signal?.locked ? 'cursor:not-allowed' : 'cursor:pointer'" 
+                    pointer-events="all" 
+                    @click.stop="!signalControl.signal?.locked && toggleSignalAspect(signalControl.signal?.id, 'R')" />
             <!-- 添加关闭按钮 -->
             <circle :cx="signalControl.x + 55" :cy="signalControl.y - 65" r="6" fill="#666" stroke="#fff" stroke-width="1" 
                     style="cursor:pointer" pointer-events="all" @click.stop="hideSignalControl" />
@@ -88,10 +178,26 @@
           <g v-if="layers.switches">
             <g v-for="sw in sim.switches" :key="sw.id" @click.stop="select('switch', sw.id)" @dblclick.stop="onSwitchToggle(sw)"
                @mousemove="hover(`道岔 ${sw.id}：${sw.position==='normal'?'定位':'反位'}`,$event)" @mouseleave="hover(null)">
+              <!-- 主线（直线） -->
               <line :x1="sw.x - 12" :y1="100" :x2="sw.x + 12" :y2="100" stroke="#444" stroke-width="3" />
-              <line :x1="sw.x" :y1="100" :x2="sw.x + 18" :y2="sw.position==='normal'?92:108" :stroke="sw.position==='normal'?'#409EFF':'#bbb'" stroke-width="3" />
-              <line :x1="sw.x" :y1="100" :x2="sw.x + 18" :y2="sw.position==='reverse'?92:108" :stroke="sw.position==='reverse'?'#409EFF':'#bbb'" stroke-width="3" />
+              <line :x1="sw.x" :y1="100" :x2="sw.x + 18" :y2="100" :stroke="sw.position==='normal'?'#409EFF':'#bbb'" stroke-width="3" />
+              
+              <!-- SW_AB只有上方支线 -->
+              <template v-if="sw.id === 'SW_AB'">
+                <!-- 上方支线（反位时激活） -->
+                <line :x1="sw.x" :y1="100" :x2="sw.x + 18" :y2="92" :stroke="sw.position==='reverse'?'#409EFF':'#bbb'" stroke-width="3" />
+              </template>
+              
+              <!-- 其他道岔的支线（分岔） -->
+              <template v-else>
+                <line :x1="sw.x" :y1="100" :x2="sw.x + 18" :y2="108" :stroke="sw.position==='reverse'?'#409EFF':'#bbb'" stroke-width="3" />
+              </template>
+              
               <text v-if="layers.labels" :x="sw.x" y="120" text-anchor="middle" font-size="10" fill="#333">{{ sw.id }}</text>
+              <!-- 添加一个透明的交互区域以增强鼠标响应 -->
+              <rect :x="sw.x - 15" y="85" width="30" height="40" fill="transparent" 
+                    @click.stop="select('switch', sw.id)" @dblclick.stop="onSwitchToggle(sw)"
+                    @mousemove="hover(`道岔 ${sw.id}：${sw.position==='normal'?'定位':'反位'}`,$event)" @mouseleave="hover(null)" />
             </g>
           </g>
 
@@ -116,13 +222,13 @@
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
-              <rect :x="t.x-14" y="92" width="28" height="16" rx="3"
+              <rect :x="t.x-14" :y="t.y-8" width="28" height="16" rx="3"
                     :fill="sim.isSelected({type:'train', id:t.id}) ? '#1f2d3d' : '#303133'"
                     stroke="#fff"
                     :stroke-width="sim.isSelected({type:'train', id:t.id})?2:0"
                     :filter="sim.isSelected({type:'train', id:t.id}) ? `url(#glow-${t.id})` : undefined" />
-              <polygon :points="`${t.x+14},100 ${t.x+22},96 ${t.x+22},104`" fill="#409EFF" />
-              <text v-if="layers.labels" :x="t.x" y="118" text-anchor="middle" font-size="10" fill="#eaecef">{{ t.id }}</text>
+              <polygon :points="`${t.x+14},${t.y} ${t.x+22},${t.y-4} ${t.x+22},${t.y+4}`" fill="#409EFF" />
+              <text v-if="layers.labels" :x="t.x" :y="t.y+18" text-anchor="middle" font-size="10" fill="#eaecef">{{ t.id }}</text>
             </g>
           </g>
 
@@ -414,8 +520,36 @@ function step(ts: number) {
 
   // 闭塞/信号联动
   sim.blocks.forEach(b => { 
-    // 检查是否有列车在此闭塞区间内
-    b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w) 
+    // 检查是否有列车在此闭塞区间内，根据路段类型进行精确的y轴判断
+    if (b.id === 'BLK_SW_AD_D1') {
+      // 支线下降段闭塞区间：参考BLK_SW_AB_UP1的简洁实现
+      // 检测条件：列车在x范围内且y > 100（包含刚进入道岔的列车）
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w && t.y > 100)
+    } else if (b.id === 'BLK_D1_FLAT') {
+      // 支线水平段闭塞区间：只有在支线水平段上的列车（y > 130）才算占用
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w && t.y > 130)
+    } else if (b.id === 'BLK_FLAT_B1') {
+      // 支线上升段闭塞区间：只有在支线上的列车（y > 110）才算占用
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w && t.y > 110)
+    } else if (b.id === 'BLK_SW_AD_A2') {
+      // 主线道岔后闭塞区间：只有在主线上的列车（y <= 110）才算占用
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w && t.y <= 110)
+    } else if (b.id === 'BLK_SW_AB_UP1') {
+      // SW_AB上方支线上升段闭塞区间：只有在上方支线过渡段的列车（y < 90）才算占用
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w && t.y < 90)
+    } else if (b.id === 'BLK_UP1_UP2') {
+      // 上方支线水平段闭塞区间：只有在上方支线水平段的列车（y <= 70）才算占用
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w && t.y <= 70)
+    } else if (b.id === 'BLK_UP2_C1') {
+      // 上方支线下降段闭塞区间：移除y轴判断
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w)
+    } else if (b.id === 'BLK_S_A1_SW_AD' || b.id === 'BLK_S_A2_B1' || b.id === 'BLK_S_B1_BRANCH' || b.id === 'BLK_BRANCH_B2' || b.id === 'BLK_S_B2_C1') {
+      // 主线路段：只有在主线上的列车（80 <= y <= 110）才算占用
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w && t.y >= 80 && t.y <= 110)
+    } else {
+      // 其他未明确定义的闭塞区间：保持原逻辑（不建议使用）
+      b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w)
+    }
   })
   sim.signals.forEach(s => {
     // 检查信号灯控制的特定路段是否被占用
@@ -425,44 +559,48 @@ function step(ts: number) {
     if (s.id === 'S_A1') {
       controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A1_SW_AD')
     } else if (s.id === 'S_SW_AD') {
-      controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_A2')
+      // 道岔信号灯需要根据道岔位置判断控制哪个路段
+      const switchAD = sim.switches.find(sw => sw.id === 'SW_AD')
+      if (switchAD) {
+        if (switchAD.position === 'normal') {
+          // 定位时控制主线路段
+          controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_A2')
+        } else {
+          // 反位时控制支线路段
+          controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_D1')
+        }
+      }
     } else if (s.id === 'S_A2') {
       controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A2_B1')
     } else if (s.id === 'S_B1') {
-      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B1_B2')
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_BRANCH_B2')
     } else if (s.id === 'S_B2') {
       controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
     } else if (s.id === 'S_C1') {
       // S_C1后面没有定义的路段，不控制任何路段
       controlledBlock = null
+    } else if (s.id === 'S_D1') {
+      // 支线终点信号灯，不控制路段
+      controlledBlock = null
+    } else if (s.id === 'S_BRANCH_END') {
+      // 新支路末尾信号灯，控制BLK_BRANCH_B2路段
+        controlledBlock = sim.blocks.find(b => b.id === 'BLK_BRANCH_B2')
+    } else if (s.id === 'S_UP2') {
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
     }
     
-    // 只在控制路段被占用且信号灯不是红灯时，才将其他颜色改为红灯
-    if (controlledBlock && controlledBlock.occupied && s.aspect !== 'R') {
+    // 检查前方路段占用状态
+    const isBlocked = controlledBlock && controlledBlock.occupied
+    
+    if (isBlocked) {
+      // 前方路段占用时：强制变红并锁定为自动模式（无法手动更改）
       s.aspect = 'R'
-      s.manual = false // 重置为自动模式
-      return
+      s.manual = false
+      s.locked = true // 添加锁定标记
+    } else {
+      // 前方路段空闲时：解除锁定，允许手动控制
+      s.locked = false
     }
-    
-    // 如果控制路段未被占用且信号灯是手动设置的，保持手动状态
-    if (s.manual) return
-    
-    // 道岔保护信号优先：形如 S_SW_<SWID> 对应 SW_<SWID>
-    if (s.id.startsWith('S_SW_')) {
-      const swId = s.id.slice(2) // 去掉前缀 'S_'
-      const sw = sim.switches.find(x => x.id === swId)
-      if (sw) {
-        // 只有在控制路段被占用时才设为红灯，否则保持当前状态
-        if (controlledBlock && controlledBlock.occupied) {
-          s.aspect = 'R'
-          s.manual = false
-        }
-        return
-      }
-    }
-    
-    // 对于非手动、非道岔信号灯，如果控制路段空闲则不做任何改变
-    // 只有手动操作才能改变信号灯状态
   })
 
   // 平移惯性
@@ -762,11 +900,15 @@ function getNextBlockOccupied(signal: any) {
   } else if (signal.id === 'S_A2') {
     controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A2_B1')
   } else if (signal.id === 'S_B1') {
-    controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B1_B2')
+    controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B1_BRANCH')
   } else if (signal.id === 'S_B2') {
     controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
   } else if (signal.id === 'S_C1') {
     controlledBlock = null
+  } else if (signal.id === 'S_BRANCH_END') {
+    controlledBlock = sim.blocks.find(b => b.id === 'BLK_BRANCH_B2')
+  } else if (signal.id === 'S_UP2') {
+    controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
   }
   
   return controlledBlock && controlledBlock.occupied
@@ -777,6 +919,12 @@ function toggleSignalAspect(signalId: string | undefined, aspect: 'R' | 'Y' | 'G
   
   const signal = sim.signals.find(s => s.id === signalId)
   if (signal) {
+    // 检查信号灯是否被锁定
+    if (signal.locked) {
+      // 信号灯被锁定时，显示提示信息并拒绝操作
+      return
+    }
+    
     signal.aspect = aspect
     signal.manual = true
   }
@@ -785,12 +933,44 @@ function toggleSignalAspect(signalId: string | undefined, aspect: 'R' | 'Y' | 'G
 
 // 暴露必要变量给模板使用（ref/函数在<script setup>自动可用）
 
-// 新增：道岔切换（双击）并同步更新保护信号
+// 道岔切换（双击）
 function onSwitchToggle(sw: any) {
   const newPos = sw.position === 'normal' ? 'reverse' : 'normal'
   sim.setSwitchPosition(sw.id, newPos)
-  const sigId = 'S_' + sw.id
-  sim.setSignalAspect(sigId, newPos === 'normal' ? 'G' : 'R')
+  
+  // 道岔切换后，立即重新检查相关信号灯的占用状态和锁定状态
+  if (sw.id === 'SW_AD') {
+    const signalAD = sim.signals.find(s => s.id === 'S_SW_AD')
+    if (signalAD) {
+      // 根据新的道岔位置重新检查占用状态
+      let controlledBlock = null
+      if (newPos === 'normal') {
+        // 定位时控制主线路段
+        controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_A2')
+      } else {
+        // 反位时控制支线路段
+        controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_D1')
+      }
+      
+      // 检查新控制的路段是否占用
+      const isBlocked = controlledBlock && controlledBlock.occupied
+      
+      if (isBlocked) {
+        // 新控制的路段被占用：强制变红并锁定
+        signalAD.aspect = 'R'
+        signalAD.manual = false
+        signalAD.locked = true
+      } else {
+        // 新控制的路段空闲：解除锁定，允许手动控制
+        signalAD.locked = false
+      }
+    }
+  }
+  
+  // 强制更新悬浮提示
+  if (hovered.value?.text.startsWith(`道岔 ${sw.id}`)) {
+    hovered.value.text = `道岔 ${sw.id}：${newPos==='normal'?'定位':'反位'}`
+  }
 }
 
 // 信号灯控制面板已在上方定义
