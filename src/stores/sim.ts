@@ -45,9 +45,9 @@ export const useSimStore = defineStore('sim', {
       { id: 'BLK_UP2_C1', x: 1170, w: 270, occupied: false },    // 上方支线连接到S_C1
     ] as Block[],
     trains: [
-      { id: 'G101', x: 280, y: 100, pos: 280, speed: 180, schedule: [0, 40, 80], track: 'M', targetTrack: 'main' },
-      { id: 'G102', x: 640, y: 100, pos: 640, speed: 160, schedule: [10, 55, 95], track: 'M', targetTrack: 'main' },
-      { id: 'G201', x: 1300, y: 100, pos: 1300, speed: 200, schedule: [15, 60, 120], track: 'M', targetTrack: 'main' }, // 向左移动到BLK_S_B2_C1路段内
+      { id: 'G101', x: 280, y: 90, pos: 280, speed: 180, schedule: [0, 40, 80], track: 'M', targetTrack: 'main' },
+      { id: 'G102', x: 640, y: 90, pos: 640, speed: 160, schedule: [10, 55, 95], track: 'M', targetTrack: 'main' },
+      { id: 'G201', x: 1300, y: 90, pos: 1300, speed: 200, schedule: [15, 60, 120], track: 'M', targetTrack: 'main' }, // 向左移动到BLK_S_B2_C1路段内
     ] as Train[],
     history: [] as Cmd[],
     // 新增：信号机、道岔、道口、临时限速段与选中集合
@@ -180,53 +180,103 @@ export const useSimStore = defineStore('sim', {
         const switchAB = this.switches.find(sw => sw.id === 'SW_AB');
         
         if (switchAD && Math.abs(train.x - switchAD.x) < 20) {
-          // 列车接近道岔SW_AD时，根据道岔位置决定路径
-          if (switchAD.position === 'normal') {
-            // 定位（直行）：查找主线上的下一个信号灯
-            nextSignal = this.signals
-              .filter(s => s.x > train.x && s.y <= 110) // 主线信号灯
-              .sort((a, b) => a.x - b.x)[0];
-          } else {
-            // 反位（岔向）：查找支线上的信号灯
-            nextSignal = this.signals.find(s => s.id === 'S_D1');
-          }
-        } else if (switchAB && Math.abs(train.x - switchAB.x) < 20) {
-          // 列车接近道岔SW_AB时，根据道岔位置决定路径
-          if (switchAB.position === 'normal') {
-            // 定位（直行）：查找主线上的下一个信号灯
-            nextSignal = this.signals
-              .filter(s => s.x > train.x && s.y <= 110) // 主线信号灯
-              .sort((a, b) => a.x - b.x)[0];
-          } else {
-            // 反位（上方支线）：查找上方支线或主线上的信号灯
-            nextSignal = this.signals
-              .filter(s => s.x > train.x && s.y <= 110) // 主线信号灯
-              .sort((a, b) => a.x - b.x)[0];
-          }
-        } else {
-          // 不在道岔附近时，根据列车当前位置精确查找同一轨道上的下一个信号灯
+          // 列车接近道岔SW_AD时，使用y轴匹配逻辑选择信号机
           nextSignal = this.signals
             .filter(s => {
               // 首先确保信号灯在列车前方
               if (s.x <= train.x) return false;
               
-              // 根据列车的y坐标位置判断所在轨道，并匹配相应的信号灯
-              if (train.y >= 130) {
-                // 支线水平段（y=140附近）：只查找支线信号灯
-                return s.y >= 130; // 支线信号灯S_D1的y=140
-              } else if (train.y >= 110 && train.y < 130) {
-                // 支线下降/上升段（y=100-140之间）：查找支线和主线信号灯
-                return s.y >= 90; // 包括支线和主线信号灯
-              } else if (train.y <= 70) {
-                // 上方支线（y=60附近）：只查找上方支线信号灯
-                return s.y <= 70; // 上方支线信号灯S_UP2的y=60
-              } else if (train.y > 70 && train.y < 110) {
-                // 上方支线过渡段（y=60-100之间）：查找上方支线和主线信号灯
-                return s.y <= 100; // 包括上方支线和主线信号灯
-              } else {
-                // 主线（y=100附近）：只查找主线信号灯
-                return s.y >= 85 && s.y <= 100; // 主线信号灯的y=90
-              }
+              // 使用y轴匹配逻辑：信号机只检测与自己相同y轴的列车
+              const signalY = s.y;
+              const trainY = train.y;
+              const yTolerance = 15; // y轴容差范围
+              
+              // 检查列车y轴是否在信号机的有效范围内
+              return Math.abs(trainY - signalY) <= yTolerance;
+            })
+            .sort((a, b) => a.x - b.x)[0];
+        } else if (switchAB && Math.abs(train.x - switchAB.x) < 20) {
+          // 列车接近道岔SW_AB时的特殊处理
+          // 由于S_B1信号机(x=780)与SW_AB道岔(x=781)几乎重合，需要特殊处理
+          
+          // 首先检查是否有S_B1信号机需要处理
+          const sB1Signal = this.signals.find(s => s.id === 'S_B1');
+          if (sB1Signal && sB1Signal.x > train.x && Math.abs(train.x - sB1Signal.x) < 5) {
+            // 列车非常接近S_B1信号机，但需要检查Y轴匹配
+            const trainY = train.y;
+            const signalY = sB1Signal.y;
+            
+            // 使用统一的轨道类型判断函数
+            const getTrackType = (y: number) => {
+              if (y <= 70) return 'upper_branch';      // 上支路 (y=60及附近)
+              if (y >= 80 && y <= 100) return 'main';  // 主线 (y=90及附近)
+              if (y >= 130) return 'lower_branch';     // 下支路 (y=140及附近)
+              return 'transition';                     // 过渡区域
+            };
+            
+            const trainTrackType = getTrackType(trainY);
+            const signalTrackType = getTrackType(signalY);
+            
+            // 只有相同轨道类型才受控制
+            if (trainTrackType === signalTrackType) {
+              nextSignal = sB1Signal;
+            } else {
+              nextSignal = null; // 不同轨道类型的列车不受此信号机控制
+            }
+          } else {
+            // 使用y轴匹配逻辑选择其他信号机
+            nextSignal = this.signals
+              .filter(s => {
+                // 排除S_B1，避免重复处理
+                if (s.id === 'S_B1') return false;
+                // 首先确保信号灯在列车前方
+                if (s.x <= train.x) return false;
+                
+                // 改进的y轴匹配逻辑：支持上下两个支路的双向匹配
+                const signalY = s.y;
+                const trainY = train.y;
+                
+                // 定义Y轴范围和对应的信号机类型
+                const getTrackType = (y: number) => {
+                  if (y <= 70) return 'upper_branch';      // 上支路 (y=60及附近)
+                  if (y >= 80 && y <= 100) return 'main';  // 主线 (y=90及附近)
+                  if (y >= 130) return 'lower_branch';     // 下支路 (y=140及附近)
+                  return 'transition';                     // 过渡区域
+                };
+                
+                const trainTrackType = getTrackType(trainY);
+                const signalTrackType = getTrackType(signalY);
+                
+                // 只有相同轨道类型的信号机才能控制列车
+                return trainTrackType === signalTrackType;
+              })
+              .sort((a, b) => a.x - b.x)[0];
+          }
+        } else {
+          // 不在道岔附近时，使用改进的y轴匹配逻辑
+          // 信号机只对相同y轴（或允许的y轴范围）的列车有效
+          nextSignal = this.signals
+            .filter(s => {
+              // 首先确保信号灯在列车前方
+              if (s.x <= train.x) return false;
+              
+              // 改进的y轴匹配逻辑：支持上下两个支路的双向匹配
+              const signalY = s.y;
+              const trainY = train.y;
+              
+              // 定义Y轴范围和对应的信号机类型
+              const getTrackType = (y: number) => {
+                if (y <= 70) return 'upper_branch';      // 上支路 (y=60及附近)
+                if (y >= 80 && y <= 100) return 'main';  // 主线 (y=90及附近)
+                if (y >= 130) return 'lower_branch';     // 下支路 (y=140及附近)
+                return 'transition';                     // 过渡区域
+              };
+              
+              const trainTrackType = getTrackType(trainY);
+              const signalTrackType = getTrackType(signalY);
+              
+              // 只有相同轨道类型的信号机才能控制列车
+              return trainTrackType === signalTrackType;
             })
             .sort((a, b) => a.x - b.x)[0];
         }
@@ -238,10 +288,8 @@ export const useSimStore = defineStore('sim', {
             // 红灯：如果距离小于15米，完全停止；否则逐渐减速
             if (distanceToSignal < 15) {
               train.speed = 0;
-              // 确保列车停在信号灯前10米处
-              if (distanceToSignal < 10) {
-                train.x = nextSignal.x - 10;
-              }
+              // 移除传送逻辑，让列车自然停车
+              // 不再强制设置列车位置，避免传送现象
             } else if (distanceToSignal <= 150) {
               // 距离较近，开始减速 - 使用更合理的减速曲线
               // 在150米距离开始减速，使用平方根函数实现平滑减速
@@ -295,59 +343,94 @@ export const useSimStore = defineStore('sim', {
             if (train.targetTrack === 'branch' && train.x >= switchAD.x) {
               // 列车已选择支线路径，按照"\__/"形状的三段区间计算高度
               if (train.x <= 500) {
-                // BLK_SW_AD_D1 下降段 (404-500)：从y=100下降到y=140
+                // BLK_SW_AD_D1 下降段 (404-500)：从y=90下降到y=140
                 const progress = (train.x - switchAD.x) / (500 - switchAD.x);
-                train.y = 100 + progress * 40; // 从100下降到140
+                train.y = 90 + progress * 50; // 从90下降到140
               } else if (train.x <= 850) {
                 // BLK_D1_FLAT 水平段 (500-850)：保持y=140
                 train.y = 140;
               } else if (train.x <= 950) {
-                // BLK_FLAT_B1 上升段 (850-950)：从y=140上升到y=100
+                // BLK_FLAT_B1 上升段 (850-950)：从y=140上升到y=90
                 const progress = (train.x - 850) / (950 - 850);
-                train.y = 140 - progress * 40; // 从140上升到100
+                train.y = 140 - progress * 50; // 从140上升到90
               } else {
                 // 超过支路末端，回到主线高度
-                train.y = 100;
+                train.y = 90;
               }
+            } else if (train.x >= 850 && train.x <= 950 && Math.abs(train.y - 140) < 20) {
+              // 处理在下支路上的列车经过BLK_FLAT_B1上升段的情况
+              // 如果列车在下支路高度附近且在BLK_FLAT_B1区间内，执行上升逻辑
+              const progress = (train.x - 850) / (950 - 850);
+              train.y = 140 - progress * 50; // 从140上升到90
             }
           }
           
-          // 处理SW_AB道岔
+          // 处理SW_AB道岔 - 基于信号机控制的自然道岔切换
           if (switchAB) {
-            // 检查列车是否正在通过SW_AB道岔
-            const isPassingSwitchAB = Math.abs(train.x - switchAB.x) < 20;
+            // 检查列车是否正在通过SW_AB道岔区域
+            const isNearSwitchAB = Math.abs(train.x - switchAB.x) < 10; // 缩小检测范围到10像素
             
-            if (isPassingSwitchAB) {
-              // 列车正在通过SW_AB道岔，根据道岔位置决定路径
-              if (switchAB.position === 'reverse') {
-                // 设置列车目标为上方支线
+            if (isNearSwitchAB) {
+              // 列车正在通过SW_AB道岔，根据列车当前轨道类型和道岔位置决定路径
+              const currentTrackType = this.getTrackType(train.y);
+              
+              if (currentTrackType === 'lower_branch') {
+                // 下方支路列车：无论道岔位置如何，都继续沿下方支路行驶
+                train.targetTrack = 'lower_branch';
+              } else if (currentTrackType === 'main') {
+                // 主线列车：根据道岔位置决定路径
+                if (switchAB.position === 'reverse') {
+                  // 道岔反位：主线列车进入上方支线
+                  train.targetTrack = 'upper';
+                } else {
+                  // 道岔定位：主线列车继续主线
+                  train.targetTrack = 'main';
+                }
+              } else if (currentTrackType === 'upper_branch') {
+                // 上方支路列车：继续沿上方支路行驶
                 train.targetTrack = 'upper';
-              } else {
-                // 设置列车目标为主线
-                train.targetTrack = 'main';
               }
             }
             
-            // 根据列车的目标轨道更新位置
+            // 根据目标轨道更新列车位置 - 使用更平滑的过渡
             if (train.targetTrack === 'upper' && train.x >= switchAB.x) {
-              // 列车已选择上方支线路径
-              if (train.x <= 900) {
-                // BLK_SW_AB_UP1 上升段 (781-900)：从y=100上升到y=60
-                const progress = (train.x - switchAB.x) / (900 - switchAB.x);
-                train.y = 100 - progress * 40; // 从100上升到60
-              } else if (train.x <= 1170) {
-                // BLK_UP1_UP2 水平段 (900-1170)：保持y=60
+              // 上方支线逻辑：从主线自然过渡到上方支线
+              const distanceFromSwitch = train.x - switchAB.x;
+              
+              if (distanceFromSwitch <= 80) {
+                // 延长过渡段 (0-80米)：更平滑地偏离主线
+                const progress = distanceFromSwitch / 80;
+                // 使用更平滑的三次贝塞尔曲线
+                const smoothProgress = progress * progress * (3 - 2 * progress);
+                const yOffset = smoothProgress * 30; // 最大偏移30像素
+                train.y = 90 - yOffset; // 从主线高度90逐渐上升到60
+              } else if (distanceFromSwitch <= 300) {
+                // 支路水平段 (80-300米)：保持支路高度
                 train.y = 60;
-              } else if (train.x <= 1440) {
-                  // BLK_UP2_C1 下降段 (1170-1440)：从y=60下降到y=100
-                  const progress = (train.x - 1170) / (1440 - 1170);
-                  train.y = 60 + progress * 40; // 从60下降到100
-                } else {
-                  // 超过上方支路末端，回到主线高度
-                  train.y = 100;
-                }
-            } else if (train.targetTrack !== 'branch' && train.targetTrack !== 'upper') {
-              train.y = 100; // 主线高度
+              } else {
+                // 支路末端：逐渐回到主线高度
+                const returnProgress = Math.min(1, (distanceFromSwitch - 300) / 100);
+                const yOffset = (1 - returnProgress) * 30;
+                train.y = 60 + (30 - yOffset); // 从60逐渐回到90
+              }
+            } else if (train.targetTrack === 'lower_branch') {
+              // 下方支路逻辑：保持下方支路轨道
+              if (Math.abs(train.y - 140) > 2) { // 缩小容差范围
+                // 如果列车不在下方支路高度，逐渐回到下方支路
+                const diff = 140 - train.y;
+                train.y += Math.sign(diff) * Math.min(Math.abs(diff), 1); // 每次最多调整1像素
+              } else {
+                train.y = 140;
+              }
+            } else if (train.targetTrack === 'main' || train.targetTrack === undefined) {
+              // 列车在主线上，保持主线高度
+              if (Math.abs(train.y - 90) > 2) { // 缩小容差范围
+                // 如果列车不在主线高度，逐渐回到主线
+                const diff = 90 - train.y;
+                train.y += Math.sign(diff) * Math.min(Math.abs(diff), 1); // 每次最多调整1像素
+              } else {
+                train.y = 90;
+              }
             }
           }
         }
@@ -387,6 +470,13 @@ export const useSimStore = defineStore('sim', {
           // 移除自动变绿功能：不再自动设置为绿灯，需要手动控制
         }
       });
+    },
+    
+    getTrackType(y: number) {
+      if (y <= 70) return 'upper_branch';      // 上支路 (y=60及附近)
+      if (y >= 80 && y <= 100) return 'main';  // 主线 (y=90及附近)
+      if (y >= 130) return 'lower_branch';     // 下支路 (y=140及附近)
+      return 'transition';                     // 过渡区域
     }
   },
 })

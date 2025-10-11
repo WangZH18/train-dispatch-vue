@@ -54,7 +54,15 @@ const getNextBlockOccupied = (signal: any) => {
   if (signal.id === 'S_A1') {
     controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A1_SW_AD')
   } else if (signal.id === 'S_SW_AD') {
-    controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_A2')
+    // S_SW_AD信号机根据SW_AD道岔位置控制不同的闭塞区间
+    const switchAD = sim.switches.find(s => s.id === 'SW_AD');
+    if (switchAD && switchAD.position === 'reverse') {
+      // 道岔反位时，控制支线闭塞区间BLK_SW_AD_D1
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_D1');
+    } else {
+      // 道岔定位时，控制主线闭塞区间BLK_SW_AD_A2
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_A2');
+    }
   } else if (signal.id === 'S_A2') {
     controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A2_B1')
   } else if (signal.id === 'S_B1') {

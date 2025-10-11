@@ -188,6 +188,12 @@
                 <line :x1="sw.x" :y1="100" :x2="sw.x + 18" :y2="92" :stroke="sw.position==='reverse'?'#409EFF':'#bbb'" stroke-width="3" />
               </template>
               
+              <!-- SW_AD只有下方支线 -->
+              <template v-else-if="sw.id === 'SW_AD'">
+                <!-- 下方支线（反位时激活） -->
+                <line :x1="sw.x" :y1="100" :x2="sw.x + 18" :y2="108" :stroke="sw.position==='reverse'?'#409EFF':'#bbb'" stroke-width="3" />
+              </template>
+              
               <!-- 其他道岔的支线（分岔） -->
               <template v-else>
                 <line :x1="sw.x" :y1="100" :x2="sw.x + 18" :y2="108" :stroke="sw.position==='reverse'?'#409EFF':'#bbb'" stroke-width="3" />
@@ -497,19 +503,36 @@ function step(ts: number) {
       if (seg.active && t.x >= seg.x && t.x <= seg.x + seg.w) limitKmh = Math.min(limitKmh, seg.limit)
     })
   
-    // 前方最近信号
-    const nextSig = [...sim.signals].filter(s => s.x >= t.x).sort((a,b)=>a.x-b.x)[0]
+    // 前方最近信号（按列车y轴所在轨道筛选以对齐）
+    const nextSig = [...sim.signals]
+      .filter(s => {
+        if (s.x < t.x) return false
+        // 根据列车的y坐标位置判断所在轨道，并匹配相应的信号灯
+        if (t.y >= 130) {
+          // 支线水平段（y≈140）：只查找支线信号灯
+          return s.y >= 130
+        } else if (t.y >= 110 && t.y < 130) {
+          // 支线下降/上升过渡段（y=100-140）：查找支线和主线信号灯
+          return s.y >= 90
+        } else if (t.y <= 70) {
+          // 上方支线水平段（y≈60）：只查找上方支线信号灯
+          return s.y <= 70
+        } else if (t.y > 70 && t.y < 110) {
+          // 上方支线过渡段（y=60-100）：查找上方支线和主线信号灯
+          return s.y <= 100
+        } else {
+          // 主线（y≈100）：只查找主线信号灯
+          return s.y >= 85 && s.y <= 100
+        }
+      })
+      .sort((a,b)=>a.x-b.x)[0]
     if (nextSig && nextSig.aspect === 'Y') limitKmh = Math.min(limitKmh, 60)
   
     const v = Math.min(vKmh, limitKmh) * 1000 / 3600
     let nx = t.x + v * dt
   
-    // 红灯前停车：预留25px安全距离
-    if (nextSig && nextSig.aspect === 'R') {
-      const stopX = nextSig.x - 25
-      if (t.x <= stopX && nx > stopX) nx = stopX
-      if (t.x > stopX) nx = Math.min(nx, t.x) // 已越过则不再前进
-    }
+    // 红灯前停车逻辑已移至sim.ts中统一处理，此处移除重复实现
+    // 避免双重停车逻辑导致的冲突和传送问题
   
     t.x = nx
     t.pos = t.x
@@ -559,7 +582,7 @@ function step(ts: number) {
     if (s.id === 'S_A1') {
       controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A1_SW_AD')
     } else if (s.id === 'S_SW_AD') {
-      // 道岔信号灯需要根据道岔位置判断控制哪个路段
+      // S_SW_AD信号机根据SW_AD道岔位置控制不同的闭塞区间
       const switchAD = sim.switches.find(sw => sw.id === 'SW_AD')
       if (switchAD) {
         if (switchAD.position === 'normal') {
@@ -573,7 +596,7 @@ function step(ts: number) {
     } else if (s.id === 'S_A2') {
       controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A2_B1')
     } else if (s.id === 'S_B1') {
-      controlledBlock = sim.blocks.find(b => b.id === 'BLK_BRANCH_B2')
+      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B1_BRANCH')
     } else if (s.id === 'S_B2') {
       controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
     } else if (s.id === 'S_C1') {
