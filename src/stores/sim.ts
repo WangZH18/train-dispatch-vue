@@ -404,14 +404,20 @@ export const useSimStore = defineStore('sim', {
                 const smoothProgress = progress * progress * (3 - 2 * progress);
                 const yOffset = smoothProgress * 30; // 最大偏移30像素
                 train.y = 90 - yOffset; // 从主线高度90逐渐上升到60
-              } else if (distanceFromSwitch <= 300) {
-                // 支路水平段 (80-300米)：保持支路高度
+              } else if (train.x >= 900 && train.x <= 1170) {
+                // BLK_UP1_UP2水平段：保持支路高度
                 train.y = 60;
+              } else if (train.x > 1170 && train.x <= 1440) {
+                // BLK_UP2_C1下降段：从支路高度60逐渐下降到主线高度90
+                const progress = (train.x - 1170) / (1440 - 1170); // 0到1的进度
+                const smoothProgress = progress * progress * (3 - 2 * progress); // 平滑过渡
+                train.y = 60 + smoothProgress * 30; // 从60逐渐下降到90
+              } else if (train.x > 1440) {
+                // 超过S_C1后：回到主线高度
+                train.y = 90;
               } else {
-                // 支路末端：逐渐回到主线高度
-                const returnProgress = Math.min(1, (distanceFromSwitch - 300) / 100);
-                const yOffset = (1 - returnProgress) * 30;
-                train.y = 60 + (30 - yOffset); // 从60逐渐回到90
+                // 其他情况：保持支路高度
+                train.y = 60;
               }
             } else if (train.targetTrack === 'lower_branch') {
               // 下方支路逻辑：保持下方支路轨道
