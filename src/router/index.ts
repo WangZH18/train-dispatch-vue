@@ -9,6 +9,8 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', redirect: '/line' },
       { path: 'line', component: () => import('../views/LineView.vue') },
+      { path: 'signal', component: () => import('../views/SignalView.vue') },
+      { path: 'train', component: () => import('../views/TrainView.vue') },
       { path: 'timetable', component: () => import('../views/TimetableView.vue') },
       { path: 'dispatch', component: () => import('../views/DispatchPanel.vue') },
     ],

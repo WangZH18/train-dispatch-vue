@@ -1,7 +1,8 @@
 {
   "name": "train-dispatch-vue",
+  "version": "1.0.0",
+  "description": "基于Vue 3的列车调度仿真系统，集成AI智能调度助手",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

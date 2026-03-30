@@ -1,37 +1,45 @@
 <template>
-  <div style="height: 100%; display:flex; flex-direction:column;">
-    <div style="flex:1; display:flex; align-items:center; justify-content:center; padding:12px; background:var(--el-bg-color-page)">
+  <div style="height: 100%; display:flex;">
+    <!-- 主视图区域 -->
+    <div style="flex:1; display:flex; flex-direction:column;">
+    <div style="flex:1; display:flex; align-items:center; justify-content:center; padding:12px; background:#1a1a2e">
       <div ref="svgWrap" :style="wrapStyle">
-        <svg ref="svgEl" :viewBox="viewBox" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:100%"
+        <svg ref="svgEl" :viewBox="viewBox" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:100%; background:#1a1a2e"
              @wheel.prevent="onWheel" @mousedown.prevent="onDown" @click="onSvgClick" @contextmenu.prevent="onCtxMenu">
+          <defs>
+            <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+              <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#2d3436" stroke-width="0.5"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid)"/>
           <!-- 轨道基线 -->
-          <line x1="0" y1="100" x2="1500" y2="100" stroke="#666" stroke-width="4" />
+          <line x1="0" y1="100" x2="1500" y2="100" stroke="#4a5568" stroke-width="4" />
           <!-- 支线轨道 - "\__/"形状连接到主线中部，S_BRANCH_END分割主线闭塞区间 -->
-          <line x1="399" y1="100" x2="500" y2="140" stroke="#666" stroke-width="4" />
+          <line x1="399" y1="100" x2="500" y2="140" stroke="#4a5568" stroke-width="4" />
           <!-- 支线水平段：在底部保持水平 -->
-          <line x1="500" y1="140" x2="850" y2="140" stroke="#666" stroke-width="4" />
+          <line x1="500" y1="140" x2="850" y2="140" stroke="#4a5568" stroke-width="4" />
           <!-- 支线上升段：从水平段上升到主线中部 -->
-          <line x1="850" y1="140" x2="950" y2="100" stroke="#666" stroke-width="4" />
+          <line x1="850" y1="140" x2="950" y2="100" stroke="#4a5568" stroke-width="4" />
           <!-- SW_AB上方支线轨道 -->
-          <line x1="781" y1="100" x2="900" y2="60" stroke="#666" stroke-width="4" />
-          <line x1="900" y1="60" x2="1170" y2="60" stroke="#666" stroke-width="4" />
-          <line x1="1170" y1="60" x2="1440" y2="100" stroke="#666" stroke-width="4" />
+          <line x1="781" y1="100" x2="900" y2="60" stroke="#4a5568" stroke-width="4" />
+          <line x1="900" y1="60" x2="1170" y2="60" stroke="#4a5568" stroke-width="4" />
+          <line x1="1170" y1="60" x2="1440" y2="100" stroke="#4a5568" stroke-width="4" />
           
           <!-- 站场矩形与股道示意 -->
           <g v-if="layers.stations" v-for="s in sim.stations" :key="s.name">
-            <rect :x="s.x - 70" y="70" width="140" height="60" fill="#f8fbff" stroke="#409EFF" stroke-dasharray="4 3" />
-            <text v-if="layers.labels" :x="s.x" y="65" text-anchor="middle" font-size="14" fill="#333">{{ s.name }}</text>
+            <rect :x="s.x - 70" y="70" width="140" height="60" fill="#0f3460" stroke="#409EFF" stroke-dasharray="4 3" />
+            <text v-if="layers.labels" :x="s.x" y="65" text-anchor="middle" font-size="14" fill="#ecf0f1">{{ s.name }}</text>
             <!-- 股道（三股） -->
-            <line :x1="s.x - 60" y1="85" :x2="s.x + 60" y2="85" stroke="#95a5a6" stroke-width="3" />
-            <line :x1="s.x - 60" y1="100" :x2="s.x + 60" y2="100" stroke="#95a5a6" stroke-width="3" />
-            <line :x1="s.x - 60" y1="115" :x2="s.x + 60" y2="115" stroke="#95a5a6" stroke-width="3" />
+            <line :x1="s.x - 60" y1="85" :x2="s.x + 60" y2="85" stroke="#4a5568" stroke-width="3" />
+            <line :x1="s.x - 60" y1="100" :x2="s.x + 60" y2="100" stroke="#4a5568" stroke-width="3" />
+            <line :x1="s.x - 60" y1="115" :x2="s.x + 60" y2="115" stroke="#4a5568" stroke-width="3" />
           </g>
 
           <!-- 闭塞分区（占用/空闲） -->
           <g v-if="layers.blocks">
             <!-- 主线闭塞区间 -->
             <rect v-for="b in sim.blocks.filter(b => !b.id.includes('BLK_SW_AD_D1') && !b.id.includes('BLK_SW_AD_A2') && !b.id.includes('BLK_D1_FLAT') && !b.id.includes('BLK_FLAT_B1') && !b.id.includes('BLK_SW_AB_UP1') && !b.id.includes('BLK_UP1_UP2') && !b.id.includes('BLK_UP2_C1'))" :key="b.id" :x="b.x" y="96" :width="b.w" height="8"
-                  :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                  :fill="b.occupied ? '#fc5c65' : '#26de81'" :opacity="0.85"
                   :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                   :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
                   @click.stop="select('block', b.id)"
@@ -39,7 +47,7 @@
             <!-- 支线下降段闭塞区间 -->
             <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_SW_AD_D1'))" :key="b.id">
               <polygon :points="`${b.x},100 ${b.x+b.w},140 ${b.x+b.w},148 ${b.x},108`"
-                      :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                      :fill="b.occupied ? '#fc5c65' : '#26de81'" :opacity="0.85"
                       :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                       :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
                       @click.stop="select('block', b.id)"
@@ -48,7 +56,7 @@
             <!-- 支线水平段闭塞区间 -->
             <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_D1_FLAT'))" :key="b.id">
               <rect :x="b.x" y="136" :width="b.w" height="8"
-                    :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                    :fill="b.occupied ? '#fc5c65' : '#26de81'" :opacity="0.85"
                     :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                     :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
                     @click.stop="select('block', b.id)"
@@ -57,7 +65,7 @@
             <!-- 支线上升段闭塞区间 -->
             <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_FLAT_B1'))" :key="b.id">
               <polygon :points="`${b.x},140 ${b.x+b.w},100 ${b.x+b.w},108 ${b.x},148`"
-                      :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                      :fill="b.occupied ? '#fc5c65' : '#26de81'" :opacity="0.85"
                       :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                       :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
                       @click.stop="select('block', b.id)"
@@ -66,7 +74,7 @@
             <!-- SW_AB上方支线上升段闭塞区间 -->
             <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_SW_AB_UP1'))" :key="b.id">
               <polygon :points="`${b.x},100 ${b.x+b.w},60 ${b.x+b.w},52 ${b.x},92`"
-                      :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                      :fill="b.occupied ? '#fc5c65' : '#26de81'" :opacity="0.85"
                       :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                       :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
                       @click.stop="select('block', b.id)"
@@ -75,7 +83,7 @@
             <!-- SW_AB上方支线水平段闭塞区间 -->
             <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_UP1_UP2'))" :key="b.id">
               <rect :x="b.x" y="56" :width="b.w" height="8"
-                    :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                    :fill="b.occupied ? '#fc5c65' : '#26de81'" :opacity="0.85"
                     :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                     :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
                     @click.stop="select('block', b.id)"
@@ -84,7 +92,7 @@
             <!-- SW_AB上方支线下降段闭塞区间 -->
             <g v-for="b in sim.blocks.filter(b => b.id.includes('BLK_UP2_C1'))" :key="b.id">
               <polygon :points="`${b.x},60 ${b.x+b.w},100 ${b.x+b.w},108 ${b.x},68`"
-                      :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                      :fill="b.occupied ? '#fc5c65' : '#26de81'" :opacity="0.85"
                       :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                       :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
                       @click.stop="select('block', b.id)"
@@ -92,7 +100,7 @@
             </g>
             <!-- 道岔直线闭塞区间 -->
             <rect v-for="b in sim.blocks.filter(b => b.id.includes('BLK_SW_AD_A2'))" :key="b.id" :x="b.x" y="96" :width="b.w" height="8"
-                  :fill="b.occupied ? '#F56C6C' : '#67C23A'" :opacity="0.85"
+                  :fill="b.occupied ? '#fc5c65' : '#26de81'" :opacity="0.85"
                   :stroke="sim.isSelected({type:'block', id:b.id}) ? '#409EFF' : 'none'"
                   :stroke-width="sim.isSelected({type:'block', id:b.id}) ? 2 : 0"
                   @click.stop="select('block', b.id)"
@@ -138,33 +146,33 @@
               点击切换颜色
             </text>
             <!-- 显示锁定状态文本，分两行显示 -->
-              <text v-if="signalControl.signal?.locked" :x="signalControl.x" :y="signalControl.y - 35" text-anchor="middle" font-size="12" fill="#ff6b6b">
-                前方路段占用
-              </text>
-              <text v-if="signalControl.signal?.locked" :x="signalControl.x" :y="signalControl.y - 20" text-anchor="middle" font-size="12" fill="#ff6b6b">
-                信号灯已锁定
-              </text>
-            <circle :cx="signalControl.x - 30" :cy="signalControl.y" r="8" 
-                    :fill="signalControl.signal?.locked ? '#999' : '#2ecc71'" 
-                    :stroke="signalControl.signal?.locked ? '#666' : '#fff'" 
-                    stroke-width="1.5" 
-                    :style="signalControl.signal?.locked ? 'cursor:not-allowed' : 'cursor:pointer'" 
-                    pointer-events="all" 
-                    @click.stop="!signalControl.signal?.locked && toggleSignalAspect(signalControl.signal?.id, 'G')" />
-            <circle :cx="signalControl.x" :cy="signalControl.y" r="8" 
-                    :fill="signalControl.signal?.locked ? '#999' : '#f1c40f'" 
-                    :stroke="signalControl.signal?.locked ? '#666' : '#fff'" 
-                    stroke-width="1.5" 
-                    :style="signalControl.signal?.locked ? 'cursor:not-allowed' : 'cursor:pointer'" 
-                    pointer-events="all" 
-                    @click.stop="!signalControl.signal?.locked && toggleSignalAspect(signalControl.signal?.id, 'Y')" />
-            <circle :cx="signalControl.x + 30" :cy="signalControl.y" r="8" 
-                    :fill="signalControl.signal?.locked ? '#999' : '#e74c3c'" 
-                    :stroke="signalControl.signal?.locked ? '#666' : '#fff'" 
-                    stroke-width="1.5" 
-                    :style="signalControl.signal?.locked ? 'cursor:not-allowed' : 'cursor:pointer'" 
-                    pointer-events="all" 
-                    @click.stop="!signalControl.signal?.locked && toggleSignalAspect(signalControl.signal?.id, 'R')" />
+            <text v-if="signalControl.signal?.locked" :x="signalControl.x" :y="signalControl.y - 35" text-anchor="middle" font-size="12" fill="#ff6b6b">
+              信号机已锁定
+            </text>
+            <text v-if="signalControl.signal?.locked" :x="signalControl.x" :y="signalControl.y - 20" text-anchor="middle" font-size="12" fill="#ff6b6b">
+              (点击可解锁)
+            </text>
+            <circle :cx="signalControl.x - 30" :cy="signalControl.y" r="8"
+                    fill="#2ecc71"
+                    stroke="#fff"
+                    stroke-width="1.5"
+                    style="cursor:pointer"
+                    pointer-events="all"
+                    @click.stop="toggleSignalAspect(signalControl.signal?.id, 'G')" />
+            <circle :cx="signalControl.x" :cy="signalControl.y" r="8"
+                    fill="#f1c40f"
+                    stroke="#fff"
+                    stroke-width="1.5"
+                    style="cursor:pointer"
+                    pointer-events="all"
+                    @click.stop="toggleSignalAspect(signalControl.signal?.id, 'Y')" />
+            <circle :cx="signalControl.x + 30" :cy="signalControl.y" r="8"
+                    fill="#e74c3c"
+                    stroke="#fff"
+                    stroke-width="1.5"
+                    style="cursor:pointer"
+                    pointer-events="all"
+                    @click.stop="toggleSignalAspect(signalControl.signal?.id, 'R')" />
             <!-- 添加关闭按钮 -->
             <circle :cx="signalControl.x + 55" :cy="signalControl.y - 65" r="6" fill="#666" stroke="#fff" stroke-width="1" 
                     style="cursor:pointer" pointer-events="all" @click.stop="hideSignalControl" />
@@ -261,8 +269,7 @@
                </el-select>
                <el-button size="small" type="primary" @click="centerCurrentTrain">居中列车</el-button>
                <el-divider direction="vertical" />
-               <el-button size="small" :disabled="!canUndo" @click="undoView">撤销</el-button>
-               <el-button size="small" :disabled="!canRedo" @click="redoView">重做</el-button>
+               <el-button size="small" type="success" @click="sim.startDispatch()">开始调度</el-button>
                <el-divider direction="vertical" />
                <el-popover placement="bottom" :width="220" trigger="click">
                  <template #reference>
@@ -369,9 +376,55 @@
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="告警日志">
-          <el-empty description="暂无告警" />
+          <div v-if="alertStore.alerts.length === 0">
+            <el-empty description="暂无告警" />
+          </div>
+          <div v-else style="max-height: 300px; overflow-y: auto">
+            <el-timeline>
+              <el-timeline-item
+                v-for="alert in alertStore.alerts"
+                :key="alert.id"
+                :type="alert.level === 'danger' ? 'danger' : alert.level === 'warning' ? 'warning' : 'info'"
+                :timestamp="new Date(alert.timestamp).toLocaleTimeString()"
+              >
+                <div :style="{ color: alert.level === 'danger' ? '#f56c6c' : alert.level === 'warning' ? '#e6a23c' : '#909399' }">
+                  {{ alert.message }}
+                </div>
+              </el-timeline-item>
+            </el-timeline>
+          </div>
         </el-tab-pane>
       </el-tabs>
+    </div>
+    </div>
+
+    <!-- AI 助手侧边栏 - 可折叠 -->
+    <div v-if="showAISidebar" style="width: 380px; border-left: 1px solid var(--el-border-color); display: flex; flex-direction: column">
+      <div style="padding: 12px; border-bottom: 1px solid var(--el-border-color); display: flex; justify-content: space-between; align-items: center; background: var(--el-bg-color)">
+        <span style="font-weight: 600">AI 调度助手</span>
+        <el-button size="small" type="success" @click="showAISidebar = false">收起</el-button>
+      </div>
+      <div style="flex: 1; overflow: hidden">
+        <AIChat />
+      </div>
+    </div>
+
+    <!-- AI 助手折叠按钮 -->
+    <div v-else style="width: 40px; border-left: 1px solid var(--el-border-color); display: flex; align-items: center; justify-content: center; background: var(--el-bg-color); padding: 20px 0">
+      <div @click="showAISidebar = true" style="
+        writing-mode: vertical-rl;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 12px 8px;
+        border-radius: 20px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 500;
+        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+        transition: all 0.3s;
+      " @mouseenter="$event.target.style.transform = 'scale(1.05)'" @mouseleave="$event.target.style.transform = 'scale(1)'">
+        AI 助手
+      </div>
     </div>
   </div>
 </template>
@@ -379,10 +432,25 @@
 <script setup lang="ts">
 import { computed, reactive, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import type { CSSProperties } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElNotification } from 'element-plus'
 import { useSimStore } from '../stores/sim'
+import { useRailwayStore } from '@/stores/railway'
+import { useTrainStore } from '@/stores/train'
+import { useDispatchStore } from '@/stores/dispatch'
+import { useAIStore } from '@/stores/ai'
+import { useAlertStore } from '@/stores/alert'
+import AIChat from '@/components/ai/AIChat.vue'
+import { ruleEngine } from '@/services/rule-engine'
 
 const sim = useSimStore()
+const alertStore = useAlertStore()
+const railwayStore = useRailwayStore()
+const trainStore = useTrainStore()
+const dispatchStore = useDispatchStore()
+const aiStore = useAIStore()
+
+// AI 侧边栏显示控制
+const showAISidebar = ref(false)
 
 // 新增：图层与UI开关（模板依赖）
 const layers = reactive({
@@ -420,13 +488,16 @@ function flashEdge(){ edgeHit.value = true; window.setTimeout(()=> edgeHit.value
 
 // 视图参数（原有）
 const baseW = 1600, baseH = 200
-const scale = ref(1)
+const minScale = 1.05  // 最小缩放：A站和C站恰好在视图中
+const scale = ref(1.05)  // 初始缩放也设为最小值
 const origin = ref({ x: 0, y: 0 })
 const isPanning = ref(false)
 const last = ref({ x: 0, y: 0 })
-const viewBox = ref(`0 0 ${baseW} ${baseH}`)
+const viewBox = ref(`0 0 ${baseW/minScale} ${baseH/minScale}`)  // 初始viewBox与scale匹配
 const svgEl = ref<SVGSVGElement | null>(null)
 const svgWrap = ref<HTMLDivElement | null>(null)
+const lastZoomWarningTime = ref(0)  // 记录上次缩放警告时间
+const lastS_C1Aspect = ref<'R'|'Y'|'G'>('R')  // 记录S_C1上一次的信号状态
 
 // 悬浮提示
 const hovered = ref<{ x: number; y: number; text: string } | null>(null)
@@ -541,8 +612,11 @@ function step(ts: number) {
     // if (t.x < 0) t.x = 0
   })
 
+  // 执行时序规则检查
+  ruleEngine.checkAndExecute()
+
   // 闭塞/信号联动
-  sim.blocks.forEach(b => { 
+  sim.blocks.forEach(b => {
     // 检查是否有列车在此闭塞区间内，根据路段类型进行精确的y轴判断
     if (b.id === 'BLK_SW_AD_D1') {
       // 支线下降段闭塞区间：参考BLK_SW_AB_UP1的简洁实现
@@ -574,57 +648,26 @@ function step(ts: number) {
       b.occupied = sim.trains.some(t => t.x >= b.x && t.x <= b.x + b.w)
     }
   })
-  sim.signals.forEach(s => {
-    // 检查信号灯控制的特定路段是否被占用
-    let controlledBlock = null
-    
-    // 根据信号灯ID找到对应控制的路段
-    if (s.id === 'S_A1') {
-      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A1_SW_AD')
-    } else if (s.id === 'S_SW_AD') {
-      // S_SW_AD信号机根据SW_AD道岔位置控制不同的闭塞区间
-      const switchAD = sim.switches.find(sw => sw.id === 'SW_AD')
-      if (switchAD) {
-        if (switchAD.position === 'normal') {
-          // 定位时控制主线路段
-          controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_A2')
-        } else {
-          // 反位时控制支线路段
-          controlledBlock = sim.blocks.find(b => b.id === 'BLK_SW_AD_D1')
-        }
-      }
-    } else if (s.id === 'S_A2') {
-      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_A2_B1')
-    } else if (s.id === 'S_B1') {
-      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B1_BRANCH')
-    } else if (s.id === 'S_B2') {
-      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
-    } else if (s.id === 'S_C1') {
-      // S_C1后面没有定义的路段，不控制任何路段
-      controlledBlock = null
-    } else if (s.id === 'S_D1') {
-      // 支线终点信号灯，不控制路段
-      controlledBlock = null
-    } else if (s.id === 'S_BRANCH_END') {
-      // 新支路末尾信号灯，控制BLK_BRANCH_B2路段
-        controlledBlock = sim.blocks.find(b => b.id === 'BLK_BRANCH_B2')
-    } else if (s.id === 'S_UP2') {
-      controlledBlock = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
+
+  // C站汇合点闭塞联动：BLK_UP2_C1和BLK_S_B2_C1互相联动
+  const blkUP2C1 = sim.blocks.find(b => b.id === 'BLK_UP2_C1')
+  const blkSB2C1 = sim.blocks.find(b => b.id === 'BLK_S_B2_C1')
+  if (blkUP2C1 && blkSB2C1) {
+    if (blkUP2C1.occupied || blkSB2C1.occupied) {
+      blkUP2C1.occupied = true
+      blkSB2C1.occupied = true
     }
-    
-    // 检查前方路段占用状态
-    const isBlocked = controlledBlock && controlledBlock.occupied
-    
-    if (isBlocked) {
-      // 前方路段占用时：强制变红并锁定为自动模式（无法手动更改）
-      s.aspect = 'R'
-      s.manual = false
-      s.locked = true // 添加锁定标记
-    } else {
-      // 前方路段空闲时：解除锁定，允许手动控制
-      s.locked = false
-    }
-  })
+  }
+
+  // S_C1信号机状态监听：调车让行提示
+  const signalC1 = sim.signals.find(s => s.id === 'S_C1')
+  if (signalC1 && lastS_C1Aspect.value !== 'G' && signalC1.aspect === 'G') {
+    alertStore.addAlert('dispatch', 'info', 'C站调车让行操作：信号机已开放，后续列车可进站')
+    lastS_C1Aspect.value = 'G'
+  } else if (signalC1) {
+    lastS_C1Aspect.value = signalC1.aspect
+  }
+  // 注释：信号机自动控制逻辑已移至 sim.ts 的 updateSignalAspects() 方法中
 
   // 平移惯性
   if (!isPanning.value && (Math.abs(panVel.vx) > 0.01 || Math.abs(panVel.vy) > 0.01)) {
@@ -642,19 +685,29 @@ function step(ts: number) {
   rafId.value = requestAnimationFrame(step)
 }
 
-onMounted(() => { rafId.value = requestAnimationFrame(step); recordView() })
+onMounted(() => { rafId.value = requestAnimationFrame(step) })
 onBeforeUnmount(() => { if (rafId.value) cancelAnimationFrame(rafId.value); rafId.value = null })
 
 // 鼠标与缩放
 function onWheel(e: WheelEvent) {
-  recordView()
   const rect = svgEl.value?.getBoundingClientRect()
   const cx = e.clientX - (rect?.left || 0)
   const cy = e.clientY - (rect?.top || 0)
   const vx = origin.value.x + cx * (baseW / scale.value) / (rect?.width || baseW)
   const vy = origin.value.y + cy * (baseH / scale.value) / (rect?.height || baseH)
   const delta = e.deltaY > 0 ? 1.1 : 0.9
-  const newScale = Math.min(6, Math.max(0.4, scale.value * delta))
+  const newScale = Math.min(6, Math.max(minScale, scale.value * delta))
+
+  // 检测是否已达到最小缩放且用户尝试继续缩小（向上滚动让scale变小）
+  if (scale.value <= minScale && e.deltaY < 0) {
+    const now = Date.now()
+    if (now - lastZoomWarningTime.value > 5000) {
+      ElNotification.warning({ title: '视图缩放', message: '已达到最小视图' })
+      lastZoomWarningTime.value = now
+    }
+    return
+  }
+
   origin.value.x = vx - (baseW / newScale) * (cx / (rect?.width || baseW))
   origin.value.y = vy - (baseH / newScale) * (cy / (rect?.height || baseH))
   clampOrigin(newScale)
@@ -672,7 +725,6 @@ function toSvgPoint(e: MouseEvent) {
 function onDown(e: MouseEvent) {
   // 新建TSR模式
   if (tsrAdd.enabled && mode.value === 'tsr' && !e.shiftKey) {
-    recordView()
     const p = toSvgPoint(e)
     tsrAdd.startX = p.x
     tsrAdd.temp = { x: p.x, w: 0 }
@@ -725,7 +777,6 @@ function onDown(e: MouseEvent) {
   }
 
   // 平移
-  recordView()
   isPanning.value = true
   last.value = { x: e.clientX, y: e.clientY }
   lastMoveTs.value = performance.now()
@@ -774,7 +825,7 @@ function speedDelta(delta:number){
 }
 
 // 顶部工具条操作
-function resetView(){ recordView(); scale.value = 1; origin.value = {x:0, y:0}; updateViewBox() }
+function resetView(){ scale.value = 1; origin.value = {x:0, y:0}; updateViewBox() }
 function centerCurrentTrain(){
   const id = toolbarTrain.value || sim.trains[0]?.id
   if (!id) return
@@ -782,18 +833,8 @@ function centerCurrentTrain(){
   if (t) centerOn(t.x, 100)
 }
 
-// 视图历史（撤销/重做）
-const viewHist: Array<{x:number;y:number;s:number}> = []
-const viewFuture: Array<{x:number;y:number;s:number}> = []
-function recordView(){ viewHist.push({x:origin.value.x, y:origin.value.y, s:scale.value}); if (viewHist.length>40) viewHist.shift(); viewFuture.length=0 }
-const canUndo = computed(()=> viewHist.length>0)
-const canRedo = computed(()=> viewFuture.length>0)
-function undoView(){ const prev = viewHist.pop(); if (!prev) return; viewFuture.push({x:origin.value.x, y:origin.value.y, s:scale.value}); origin.value.x=prev.x; origin.value.y=prev.y; scale.value=prev.s; updateViewBox() }
-function redoView(){ const next = viewFuture.pop(); if (!next) return; viewHist.push({x:origin.value.x, y:origin.value.y, s:scale.value}); origin.value.x=next.x; origin.value.y=next.y; scale.value=next.s; updateViewBox() }
-
 // 迷你地图交互
 function onMinimapClick(e: MouseEvent){
-  recordView()
   const rect = (e.target as SVGElement).getBoundingClientRect()
   const x = (e.clientX - rect.left) / miniScale
   centerOn(x, 100)
@@ -939,18 +980,10 @@ function getNextBlockOccupied(signal: any) {
 
 function toggleSignalAspect(signalId: string | undefined, aspect: 'R' | 'Y' | 'G') {
   if (!signalId) return
-  
-  const signal = sim.signals.find(s => s.id === signalId)
-  if (signal) {
-    // 检查信号灯是否被锁定
-    if (signal.locked) {
-      // 信号灯被锁定时，显示提示信息并拒绝操作
-      return
-    }
-    
-    signal.aspect = aspect
-    signal.manual = true
-  }
+
+  // 调用sim.setSignalAspect方法，会自动处理locked和manual逻辑
+  sim.setSignalAspect(signalId, aspect)
+
   hideSignalControl()
 }
 
