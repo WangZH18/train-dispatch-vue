@@ -349,9 +349,6 @@
           </div>
           <el-alert type="info" :closable="false" show-icon title="提示：点击列车或在画布右键可快速调速；按住Shift可框选（或在工具条切换到框选模式）。" />
         </el-tab-pane>
-        <el-tab-pane label="进路管理">
-          <el-empty description="进路设定流程将在后续版本实现（含建立/锁闭/释放、道岔校核）。" />
-        </el-tab-pane>
         <el-tab-pane label="限速管理">
           <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
             <el-switch v-model="tsrAdd.enabled" @change="(v:boolean)=>{ mode = v? 'tsr':'select' }" />
@@ -607,6 +604,43 @@ function step(ts: number) {
   
     t.x = nx
     t.pos = t.x
+
+    // 记录经过车站
+    if (t.isDispatched && t.stationRecords) {
+      sim.stations.forEach(station => {
+        const alreadyRecorded = t.stationRecords!.some(r => r.station === station.name)
+        if (!alreadyRecorded && Math.abs(t.x - station.x) < 30) {
+          const isEndStation = station.name === t.endStation
+          t.stationRecords!.push({
+            station: station.name,
+            time: sim.simTimeSec,
+            stopped: isEndStation
+          })
+        }
+      })
+    }
+
+    // 记录位置历史（用于运行图中途停车水平线）
+    if (t.isDispatched && t.positionHistory) {
+      const isStopped = t.speed === 0
+      const wasStopped = t._prevStopped ?? false
+
+      if (!wasStopped && isStopped) {
+        // 刚停车：记录停车开始点
+        t.positionHistory.push({ time: sim.simTimeSec, x: t.x })
+      } else if (wasStopped && !isStopped) {
+        // 刚恢复运动：记录停车结束点（同位置不同时间，形成水平线）
+        t.positionHistory.push({ time: sim.simTimeSec, x: t.x })
+      } else if (!isStopped) {
+        // 运动中：定期采样（每2秒左右一个点，避免数据过多）
+        const last = t.positionHistory[t.positionHistory.length - 1]
+        if (!last || sim.simTimeSec - last.time >= 2) {
+          t.positionHistory.push({ time: sim.simTimeSec, x: t.x })
+        }
+      }
+      t._prevStopped = isStopped
+    }
+
     // 移除边界重置逻辑，允许列车在更大范围内运行
     // if (t.x > baseW) t.x = 0
     // if (t.x < 0) t.x = 0

@@ -1,104 +1,28 @@
 import { defineStore } from 'pinia'
 import { useAlertStore } from './alert'
-
-// 信号机检测配置
-const SIGNAL_DETECTION_CONFIG: Record<string, { block1: string | null; block2: string | null }> = {
-  'S_A1': { block1: 'BLK_S_A1_SW_AD', block2: 'BLK_SW_AD_A2' },
-  'S_SW_AD': { block1: 'BLK_SW_AD_A2', block2: 'BLK_S_A2_B1' },
-  'S_A2': { block1: 'BLK_S_A2_B1', block2: 'BLK_S_B1_BRANCH' },
-  'S_B1': { block1: 'BLK_S_B1_BRANCH', block2: 'BLK_BRANCH_B2' },
-  'S_BRANCH_END': { block1: 'BLK_BRANCH_B2', block2: 'BLK_S_B2_C1' },
-  'S_B2': { block1: 'BLK_S_B2_C1', block2: null },
-  'S_C1': { block1: null, block2: null },
-  'S_D1': { block1: 'BLK_FLAT_B1', block2: 'BLK_BRANCH_B2' },
-  'S_UP2': { block1: 'BLK_UP2_C1', block2: null }
-}
-
-export type TrainType = 'passenger' | 'freight' | 'highSpeed'
-export type Station = { name: string; x: number }
-export type Block = { id: string; x: number; w: number; occupied: boolean }
-export type Train = {
-  id: string
-  x: number
-  y: number
-  pos: number
-  speed: number
-  schedule: number[]
-  track: 'U'|'M'|'D'
-  targetTrack: 'main'|'branch'|'upper'|'lower_branch'|'upper_branch'
-  type: TrainType
-  startStation: string
-  endStation: string
-  targetSpeed: number
-  isDispatched: boolean
-  initialStopTime?: number
-  arrivedAtEnd?: boolean
-  waitingTime?: number
-  alertFlags?: {
-    tooClose?: boolean
-    yellowLight?: boolean
-    tsrLimit?: boolean
-    pathConflict?: boolean
-    redLightStop?: boolean
-  }
-}
-export type Cmd = { trainId: string; type: 'route'|'tsr'|'timetable'; payload: any; time: string }
-// 新增设备与限速类型
-export type Signal = { id: string; x: number; y: number; aspect: 'R'|'Y'|'G'; manual?: boolean; autoLocked?: boolean; locked?: boolean }
-export type Switch = { id: string; x: number; y: number; position: 'normal'|'reverse' }
-export type Crossing = { id: string; x: number; y: number; state: 'open'|'closed' }
-export type TSR = { id: string; x: number; w: number; limit: number; active: boolean }
+// 类型定义从 types/railway.ts 统一导入
+import type { TrainType, Station, Block, Train, Cmd, Signal, Switch, Crossing, TSR } from '@/types/railway'
+// 重新导出类型，保持向后兼容
+export type { TrainType, Station, Block, Train, Cmd, Signal, Switch, Crossing, TSR }
+// 线路配置数据
+import {
+  SIGNAL_DETECTION_CONFIG,
+  INITIAL_STATIONS, INITIAL_BLOCKS, INITIAL_SIGNALS,
+  INITIAL_SWITCHES, INITIAL_TSR
+} from '@/config/railway-data'
 
 export const useSimStore = defineStore('sim', {
   state: () => ({
-    stations: [
-      { name: 'A站', x: 100 },
-      { name: 'B站', x: 650 },
-      { name: 'C站', x: 1420 },
-      { name: 'D站', x: 920 },
-    ] as Station[],
-    blocks: [
-      // 主线轨道段
-      { id: 'BLK_A_S_A1', x: 100, w: 140, occupied: false },        // A站(100) 到 S_A1(240)
-      { id: 'BLK_S_A1_SW_AD', x: 240, w: 158, occupied: false },    // S_A1(240) 到 S_SW_AD(398)
-      { id: 'BLK_SW_AD_A2', x: 404, w: 156, occupied: false },      // S_SW_AD(404) 到 S_A2(560)
-      { id: 'BLK_S_A2_B1', x: 560, w: 221, occupied: true },        // S_A2(560) 到 S_B1(781)
-      { id: 'BLK_S_B1_BRANCH', x: 781, w: 169, occupied: false },   // S_B1(781) 到 S_BRANCH_END(950)
-      { id: 'BLK_BRANCH_B2', x: 950, w: 170, occupied: false },     // S_BRANCH_END(950) 到 S_B2(1120)
-      { id: 'BLK_S_B2_C1', x: 1120, w: 320, occupied: false },      // S_B2(1120) 到 S_C1(1440)
-      // 支线轨道段 - "\__/"形状连接到主线中部
-      { id: 'BLK_SW_AD_D1', x: 404, w: 96, occupied: false },  // 从道岔SW_AD下降段
-      { id: 'BLK_D1_FLAT', x: 500, w: 350, occupied: false },   // 支线水平段
-      { id: 'BLK_FLAT_B1', x: 850, w: 100, occupied: false },   // 从水平段上升到主线中部
-      // SW_AB上方支线轨道段
-      { id: 'BLK_SW_AB_UP1', x: 781, w: 119, occupied: false },  // SW_AB上方支线第一段
-      { id: 'BLK_UP1_UP2', x: 900, w: 270, occupied: false },   // 上方支线水平段
-      { id: 'BLK_UP2_C1', x: 1170, w: 270, occupied: false },    // 上方支线连接到S_C1
-    ] as Block[],
+    stations: [...INITIAL_STATIONS] as Station[],
+    blocks: INITIAL_BLOCKS.map(b => ({ ...b })) as Block[],
     trains: [] as Train[],
     history: [] as Cmd[],
-    // 新增：信号机、道岔、道口、临时限速段与选中集合
-    signals: [
-      { id: 'S_A1', x: 240, y: 90, aspect: 'G' },
-      { id: 'S_A2', x: 560, y: 90, aspect: 'G' },
-      { id: 'S_B1', x: 780, y: 90, aspect: 'G' },
-      { id: 'S_B2', x: 1120, y: 90, aspect: 'G' },
-      { id: 'S_C1', x: 1440, y: 90, aspect: 'R', autoLocked: true },
-      { id: 'S_SW_AD', x: 398, y: 90, aspect: 'G' },
-      { id: 'S_D1', x: 850, y: 140, aspect: 'G' },
-      { id: 'S_BRANCH_END', x: 950, y: 90, aspect: 'G' },
-      { id: 'S_UP2', x: 1170, y: 60, aspect: 'G' },
-    ] as Signal[],
-    switches: [
-      { id: 'SW_AB', x: 781, y: 100, position: 'normal' },
-      { id: 'SW_AD', x: 404, y: 100, position: 'normal' },
-    ] as Switch[],
+    signals: INITIAL_SIGNALS.map(s => ({ ...s })) as Signal[],
+    switches: INITIAL_SWITCHES.map(sw => ({ ...sw })) as Switch[],
     crossings: [] as Crossing[],
-    tsrSegments: [
-      { id: 'TSR_BLK3', x: 940, w: 200, limit: 120, active: true },
-    ] as TSR[],
+    tsrSegments: INITIAL_TSR.map(t => ({ ...t })) as TSR[],
     selected: [] as { type: 'block'|'signal'|'switch'|'crossing'|'train'|'tsr'; id: string }[],
-    // 新增：全局仿真时钟（秒）
+    // 全局仿真时钟（秒）
     simTimeSec: 0,
   }),
   getters: {
@@ -240,7 +164,9 @@ export const useSimStore = defineStore('sim', {
         endStation: params.endStation,
         targetSpeed: params.targetSpeed,
         isDispatched: false,
-        initialStopTime: params.initialStopTime || 0
+        initialStopTime: params.initialStopTime || 0,
+        stationRecords: [],
+        dispatchStartTime: undefined
       }
       this.trains.push(train)
 
@@ -279,6 +205,17 @@ export const useSimStore = defineStore('sim', {
       this.trains.forEach(train => {
         if (!train.isDispatched) {
           train.isDispatched = true
+          train.dispatchStartTime = this.simTimeSec
+          train.stationRecords = []
+          train.positionHistory = [{ time: this.simTimeSec, x: train.x }]
+          train._prevStopped = true  // 初始状态为停车
+
+          // 记录始发站（停靠）
+          train.stationRecords.push({
+            station: train.startStation,
+            time: this.simTimeSec,
+            stopped: true
+          })
 
           if (train.initialStopTime && train.initialStopTime > 0) {
             // 有初站停靠时间，先停靠
@@ -290,6 +227,12 @@ export const useSimStore = defineStore('sim', {
             setTimeout(() => {
               const t = this.trains.find(tr => tr.id === train.id)
               if (t) {
+                // 记录发车时刻（始发站第二个点，与第一个点构成水平线）
+                t.stationRecords?.push({
+                  station: t.startStation,
+                  time: this.simTimeSec,
+                  stopped: true
+                })
                 t.speed = t.targetSpeed
                 t.waitingTime = 0
               }

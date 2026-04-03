@@ -1,17 +1,11 @@
-// 基础类型定义
-export type Station = {
-  name: string
-  x: number
-}
-
-export type Block = {
-  id: string
-  x: number
-  w: number
-  occupied: boolean
-}
+// 核心类型定义 - 列车调度仿真系统
+// 所有类型的权威定义，其他文件从此处导入
 
 export type TrainType = 'passenger' | 'freight' | 'highSpeed'
+
+export type Station = { name: string; x: number }
+
+export type Block = { id: string; x: number; w: number; occupied: boolean }
 
 export type Train = {
   id: string
@@ -27,11 +21,27 @@ export type Train = {
   endStation: string
   targetSpeed: number
   isDispatched: boolean
-  hasArrived: boolean
-  arrivedTime?: number
-  hasShunted?: boolean
-  targetPath?: 'main' | 'upper' | 'lower'
-  plannedRoute?: string
+  initialStopTime?: number
+  arrivedAtEnd?: boolean
+  waitingTime?: number
+  alertFlags?: {
+    tooClose?: boolean
+    yellowLight?: boolean
+    tsrLimit?: boolean
+    pathConflict?: boolean
+    redLightStop?: boolean
+  }
+  stationRecords?: Array<{ station: string; time: number; stopped: boolean }>
+  dispatchStartTime?: number
+  positionHistory?: Array<{ time: number; x: number }>
+  _prevStopped?: boolean
+}
+
+export type Cmd = {
+  trainId: string
+  type: 'route' | 'tsr' | 'timetable'
+  payload: any
+  time: string
 }
 
 export type Signal = {
@@ -66,57 +76,7 @@ export type TSR = {
   active: boolean
 }
 
-export type Command = {
-  trainId: string
-  type: 'route' | 'tsr' | 'timetable'
-  payload: any
-  time: string
-}
-
 export type SelectableItem = {
   type: 'block' | 'signal' | 'switch' | 'crossing' | 'train' | 'tsr'
   id: string
-}
-
-// 新增：普速站专用类型
-export type TrackType = 'main' | 'arrival-departure' | 'freight' | 'locomotive'
-
-export type Track = {
-  id: string
-  name: string
-  y: number
-  type: TrackType
-  length: number
-}
-
-export type StationLayout = '6-track' | '8-track'
-
-// 告警系统类型定义
-export type AlertLevel = 'info' | 'warning' | 'danger'
-
-export type AlertType = 'collision' | 'route_conflict' | 'speed_limit'
-
-export interface Alert {
-  id: string
-  type: AlertType
-  level: AlertLevel
-  message: string
-  timestamp: Date
-  trainId?: string
-}
-
-// AI调度规划类型定义
-export type TrainPath = 'main' | 'upper' | 'lower'
-
-export interface TrainRoutePlan {
-  id: string
-  route: string
-  path: TrainPath
-  switches: Record<string, 'normal' | 'reverse'>
-  estimatedTime: string
-}
-
-export interface DispatchPlan {
-  trains: TrainRoutePlan[]
-  description: string
 }

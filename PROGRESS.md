@@ -904,3 +904,37 @@
 
 **Day 24 总结**：
 完成用户体验优化，告警系统更智能，列车速度设置更精确方便。
+
+### 2026-04-02 (Day 25)
+
+**运行图优化：中途停车水平线**
+- ✅ 扩展 Train 类型：新增 `positionHistory` 数组和 `_prevStopped` 状态标记
+- ✅ 在 LineView.vue 动画循环中添加位置采样逻辑：
+  - 停车瞬间（speed从>0变为0）记录停车开始点
+  - 恢复运动瞬间（speed从0变为>0）记录停车结束点
+  - 运动中每2秒采样一个数据点
+  - 两个同位置不同时间的数据点自动形成水平直线
+- ✅ 重构 TimetableView.vue 运行图渲染：
+  - Y轴从分类轴改为数值轴，支持站间位置插值
+  - 数据源从 stationRecords 切换为 positionHistory
+  - `xToStationIndex()` 函数将列车x坐标映射为小数站点索引
+  - 停靠站点用 markPoint 圆点标记
+- ✅ 效果：列车因红灯在两站间停车时，运行图准确显示水平直线
+
+**代码结构优化**
+- ✅ 补充 conflict-detector.ts 实现（从14行空壳到完整功能）：
+  - 闭塞区间冲突检测：同一区间多车占用
+  - 列车间距过近检测：同轨道两车距离<80px报警，<40px高危
+  - 道岔冲突检测：多车同时接近同一道岔
+  - 新增 severity 严重等级字段
+- ✅ 类型定义抽离：
+  - 更新 types/railway.ts 为权威类型定义源（Train、Signal、Switch等完整类型）
+  - sim.ts 改为 import + re-export，保持向后兼容
+- ✅ 配置数据抽离：
+  - 新建 config/railway-data.ts，存放站点、闭塞区间、信号机、道岔初始配置
+  - SIGNAL_DETECTION_CONFIG 也移至此文件
+  - sim.ts state 改为引用配置常量（浅拷贝）
+- ✅ TypeScript编译通过，Vite构建成功
+
+**Day 25 总结**：
+完成运行图中途停车水平线功能和代码结构优化。运行图现在能精确反映列车在信号机前的等待时间。代码结构更清晰：类型定义集中在 types/，配置数据集中在 config/，sim.ts 专注业务逻辑。

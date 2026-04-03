@@ -9,33 +9,35 @@
     </div>
 
     <el-table :data="sim.trains" style="flex: 1" height="400" @row-click="selectTrain">
-      <el-table-column prop="id" label="车次" width="80" />
-      <el-table-column label="类型" width="70">
+      <el-table-column prop="id" label="车次" width="70" />
+      <el-table-column label="类型" width="60">
         <template #default="{ row }">
           {{ row.type === 'passenger' ? '客车' : row.type === 'freight' ? '货车' : '动车' }}
         </template>
       </el-table-column>
-      <el-table-column label="目标速度" width="90">
+      <el-table-column label="目标速度" width="85">
         <template #default="{ row }">
           {{ row.targetSpeed || 120 }} km/h
         </template>
       </el-table-column>
-      <el-table-column label="实际速度" width="90">
+      <el-table-column label="实际速度" width="85">
         <template #default="{ row }">
           {{ row.speed }} km/h
         </template>
       </el-table-column>
-      <el-table-column label="位置" width="100">
+      <el-table-column label="位置" width="85">
         <template #default="{ row }">
           {{ Math.round(row.pos) }} m
         </template>
       </el-table-column>
-      <el-table-column label="轨道" width="70">
+      <el-table-column label="轨道" width="60">
         <template #default="{ row }">
           {{ row.track === 'M' ? '主线' : row.track === 'U' ? '上行' : '下行' }}
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="160">
+      <el-table-column prop="startStation" label="始发站" width="70" />
+      <el-table-column prop="endStation" label="终到站" width="70" />
+      <el-table-column label="操作" width="150">
         <template #default="{ row }">
           <el-button size="small" type="primary" :disabled="row.isDispatched" @click.stop="editTrain(row)">编辑</el-button>
           <el-button size="small" type="danger" @click.stop="deleteTrain(row.id)">删除</el-button>

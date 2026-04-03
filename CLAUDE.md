@@ -31,22 +31,20 @@ src/
 │   ├── ai/            # AI助手组件
 │   └── alert/         # 告警组件
 ├── stores/
-│   ├── sim.ts         # 核心仿真引擎
-│   ├── railway.ts     # 线路配置
-│   ├── train.ts       # 列车状态
-│   ├── dispatch.ts    # 调度指令
+│   ├── sim.ts         # 核心仿真引擎（业务逻辑）
 │   ├── alert.ts       # 告警系统
-│   └── ai.ts          # AI助手
+│   └── ai.ts          # AI助手状态与调度方案管理
 ├── services/
-│   ├── ai.ts          # DeepSeek API
-│   ├── conflict-detector.ts  # 冲突检测
-│   ├── dispatch-executor.ts  # 调度执行
+│   ├── ai.ts          # DeepSeek API调用与调度方案生成
+│   ├── conflict-detector.ts  # 冲突检测（闭塞冲突/间距过近/道岔冲突）
+│   ├── dispatch-executor.ts  # 调度方案执行引擎
 │   └── rule-engine.ts # 时序规则引擎
 ├── config/
-│   └── constants.ts   # 配置常量
+│   ├── constants.ts   # 系统配置常量（AI参数、UI参数）
+│   └── railway-data.ts # 线路配置数据（站点、闭塞区间、信号机、道岔）
 ├── types/
-│   └── railway.ts     # 类型定义
-└── views/             # 页面视图
+│   └── railway.ts     # 核心类型定义（Train、Signal、Switch等）
+└── views/             # 页面视图（LineView、TrainView、TimetableView等）
 ```
 
 ## 开发流程
