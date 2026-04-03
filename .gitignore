@@ -26,3 +26,9 @@ dist-ssr
 # AI Assistant directories
 .claude/
 .kiro/
+
+# 项目内部文档（不公开）
+大创结题报告.md
+PROGRESS.md
+PROJECT_PLAN.md
+CLAUDE.md
